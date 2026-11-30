@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from contextlib import asynccontextmanager
-from backend.api import chat, history
+from backend.api import chat, history, voice
 from backend.db.database import init_db
 from backend.scheduler import reminder_loop
 
@@ -30,6 +30,7 @@ app = FastAPI(title="G.H.O.S.T.", lifespan=lifespan)
 
 app.include_router(chat.router)
 app.include_router(history.router)
+app.include_router(voice.router)
 
 
 @app.get("/health")

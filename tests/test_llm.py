@@ -171,3 +171,48 @@ class TestRetry:
             llm.ask("Hello")
         assert client.models.calls == 1
         assert waits == []
+
+
+# ---------------------------------------------------------------------------
+# Backup model when the main one is overloaded or rate limited
+# ---------------------------------------------------------------------------
+
+class ModelTrackingModels(FlakyModels):
+    def __init__(self, errors):
+        super().__init__(errors)
+        self.models_used = []
+
+    def generate_content(self, model, contents, config):
+        self.models_used.append(model)
+        return super().generate_content(model, contents, config)
+
+
+class TestBackupModel:
+
+    def make(self, errors):
+        client = FlakyClient(errors)
+        client.models = ModelTrackingModels(errors)
+        llm = GhostLLM(client=client, model="main", fallback_model="backup", sleep=lambda s: None)
+        return llm, client
+
+    def test_switches_to_backup_after_retries(self):
+        llm, client = self.make([FakeGeminiError(503)] * 3)
+        assert llm.ask("Hello") == "Back online."
+        assert client.models.models_used == ["main", "main", "main", "backup"]
+
+    def test_rate_limit_switches_immediately(self):
+        llm, client = self.make([FakeGeminiError(429)])
+        assert llm.ask("Hello") == "Back online."
+        assert client.models.models_used == ["main", "backup"]
+
+    def test_busy_everywhere_raises_busy_error(self):
+        llm, client = self.make([FakeGeminiError(503)] * 10)
+        with pytest.raises(GeminiBusyError):
+            llm.ask("Hello")
+        assert client.models.models_used == ["main"] * 3 + ["backup"] * 3
+
+    def test_bad_request_is_not_retried_on_backup(self):
+        llm, client = self.make([FakeGeminiError(400)])
+        with pytest.raises(FakeGeminiError):
+            llm.ask("Hello")
+        assert client.models.models_used == ["main"]

@@ -5,7 +5,8 @@ import logging
 import re
 import time
 
-from backend.config import GEMINI_API_KEY, GEMINI_MODEL
+from backend.config import GEMINI_API_KEY, GEMINI_FALLBACK_MODEL, GEMINI_MODEL
+from backend.gemini_retry import MAX_RETRIES, GeminiBusyError, call_with_retry  # noqa: F401 (GeminiBusyError is used by api/chat.py)
 
 logger = logging.getLogger(__name__)
 
@@ -17,21 +18,12 @@ SYSTEM_PROMPT = (
 MAX_MESSAGE_LENGTH = 2000
 FALLBACK_REPLY = "Sorry, I didn't catch that. Please try again."
 
-# Gemini error codes that usually go away if you wait a moment
-# (500 internal error, 503 "high demand", 504 timeout)
-RETRYABLE_CODES = {500, 503, 504}
-MAX_RETRIES = 2              # tries after the first one, so 3 attempts total
-RETRY_DELAYS = (1, 3)        # seconds to wait before retry 1 and retry 2
-
-
-class GeminiBusyError(Exception):
-    """Gemini stayed overloaded after every retry."""
-
 
 class GhostLLM:
     def __init__(self, client=None, model: str = GEMINI_MODEL,
                  max_length: int = MAX_MESSAGE_LENGTH,
-                 max_retries: int = MAX_RETRIES, sleep=time.sleep):
+                 max_retries: int = MAX_RETRIES, sleep=time.sleep,
+                 fallback_model: str | None = None):
         if client is None:
             from google import genai
             client = genai.Client(api_key=GEMINI_API_KEY)
@@ -40,6 +32,7 @@ class GhostLLM:
         self.max_length = max_length
         self.max_retries = max_retries
         self.sleep = sleep  # tests pass a fake so they don't actually wait
+        self.fallback_model = fallback_model  # backup model if the main one is overloaded
 
     def ask(self, message: str, history: list[dict] | None = None) -> str:
         """Validate the user's message, send it to Gemini, and return a clean reply.
@@ -65,26 +58,18 @@ class GhostLLM:
         return self.clean_reply(response.text)
 
     def generate_with_retry(self, contents):
-        """Call Gemini, retrying a couple of times if it's temporarily overloaded."""
+        """Call Gemini, retrying if it's overloaded and switching to the backup model if needed."""
 
-        for attempt in range(self.max_retries + 1):
-            try:
-                return self.client.models.generate_content(
-                    model=self.model,
-                    contents=contents,
-                    config={"system_instruction": SYSTEM_PROMPT},
-                )
-            except Exception as e:
-                code = getattr(e, "code", None)
-                if code not in RETRYABLE_CODES:
-                    raise  # real problem (bad key, bad request): don't retry
-                if attempt == self.max_retries:
-                    raise GeminiBusyError(str(e)) from e
-
-                delay = RETRY_DELAYS[min(attempt, len(RETRY_DELAYS) - 1)]
-                logger.warning("Gemini returned %s, retrying in %ss (attempt %s)",
-                               code, delay, attempt + 1)
-                self.sleep(delay)
+        return call_with_retry(
+            lambda model: self.client.models.generate_content(
+                model=model,
+                contents=contents,
+                config={"system_instruction": SYSTEM_PROMPT},
+            ),
+            models=[self.model, self.fallback_model],
+            max_retries=self.max_retries,
+            sleep=self.sleep,
+        )
 
     def build_contents(self, message: str, history: list[dict] | None = None):
         """Turn our history format into Gemini's format and add the new message.
@@ -126,7 +111,7 @@ def get_llm() -> GhostLLM:
     """Return the shared GhostLLM. Used as a FastAPI dependency so tests can swap in a fake."""
     global _default_llm
     if _default_llm is None:
-        _default_llm = GhostLLM()
+        _default_llm = GhostLLM(fallback_model=GEMINI_FALLBACK_MODEL)
     return _default_llm
 
 

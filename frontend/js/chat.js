@@ -76,11 +76,16 @@ function clearChat() {
 }
 
 function setStatus(state) {
-  const labels = { online: "Online", thinking: "Processing", error: "Signal lost" };
+  const labels = {
+    online: "Online", thinking: "Processing", error: "Signal lost",
+    listening: "Listening", transcribing: "Transcribing", speaking: "Speaking",
+  };
   statusText.textContent = labels[state];
-  statusEye.dataset.state = state;
-  document.body.classList.toggle("is-thinking", state === "thinking");
+  statusEye.dataset.state = state === "transcribing" ? "thinking" : state;
+  document.body.classList.toggle("is-thinking", state === "thinking" || state === "transcribing");
   document.body.classList.toggle("is-error", state === "error");
+  document.body.classList.toggle("is-listening", state === "listening");
+  document.body.classList.toggle("is-speaking", state === "speaking");
 }
 
 function setBusy(value) {
@@ -103,14 +108,16 @@ function glitch() {
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
-async function sendMessage(text) {
+// Returns G.H.O.S.T.'s reply text, or null if something went wrong.
+// voice.js calls this with inputType "voice" and then speaks the reply.
+async function sendMessage(text, inputType = "text") {
   addBubble("user", text);
   const typing = showTyping();
   setBusy(true);
   const started = performance.now();
 
   try {
-    const body = { message: text, input_type: "text" };
+    const body = { message: text, input_type: inputType };
     if (conversationId) body.conversation_id = Number(conversationId);
 
     const data = await api("/chat", { method: "POST", body: JSON.stringify(body) });
@@ -121,6 +128,7 @@ async function sendMessage(text) {
     typing.remove();
     setBusy(false);
     addBubble("assistant", data.reply, { decode: true });
+    return data.reply;
   } catch (err) {
     typing.remove();
     if (err.status === 404) {
@@ -132,6 +140,7 @@ async function sendMessage(text) {
     setStatus("error");
     glitch();
     addBubble("assistant", err.message || "Something went wrong.", { error: true });
+    return null;
   }
 }
 
