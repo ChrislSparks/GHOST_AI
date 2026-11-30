@@ -2,11 +2,10 @@ import asyncio
 import logging
 
 from fastapi import FastAPI
-from pydantic import BaseModel
 
 from contextlib import asynccontextmanager
+from backend.api import chat, history
 from backend.db.database import init_db
-from backend.llm import ask
 from backend.scheduler import reminder_loop
 
 logging.basicConfig(level=logging.INFO)
@@ -27,17 +26,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="G.H.O.S.T.", lifespan=lifespan)
 
-
-class ChatIn(BaseModel):
-    message: str
+app.include_router(chat.router)
+app.include_router(history.router)
 
 
 @app.get("/health")
 def health():
     return {"status": "Ghost online"}
-
-
-@app.post("/chat")
-def chat(body: ChatIn):
-    reply = ask(body.message)
-    return {"reply": reply}

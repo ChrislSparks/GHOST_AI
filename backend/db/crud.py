@@ -22,6 +22,30 @@ class DatabaseService:
         self.db.refresh(conversation)
         return conversation
     
+    # Returns a conversation by id, or None if it doesn't exist
+    def get_conversation(self, conversation_id: int) -> Conversation | None:
+        return self.db.get(Conversation, conversation_id)
+
+    # Returns a conversation's messages, oldest first (only the last `limit` if given)
+    def get_messages(self, conversation_id: int, limit: int | None = None) -> list[Message]:
+        stmt = (
+            select(Message)
+            .where(Message.conversation_id == conversation_id)
+            .order_by(Message.id.desc())
+        )
+        if limit is not None:
+            stmt = stmt.limit(limit)
+        return list(reversed(self.db.scalars(stmt).all()))
+
+    # Deletes a conversation and all of its messages; returns False if it didn't exist
+    def delete_conversation(self, conversation_id: int) -> bool:
+        conversation = self.get_conversation(conversation_id)
+        if conversation is None:
+            return False
+        self.db.delete(conversation)
+        self.db.commit()
+        return True
+
     # Creates a message and adds it to the database
     def add_message(
         self,

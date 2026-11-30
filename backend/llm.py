@@ -24,8 +24,13 @@ class GhostLLM:
         self.model = model
         self.max_length = max_length
 
-    def ask(self, message: str) -> str:
-        """Validate the user's message, send it to Gemini, and return a clean reply."""
+    def ask(self, message: str, history: list[dict] | None = None) -> str:
+        """Validate the user's message, send it to Gemini, and return a clean reply.
+
+        history: earlier messages in this conversation, oldest first, as
+        [{"role": "user" | "assistant", "content": "..."}]. Leave it out for a
+        one-off question with no memory.
+        """
 
         if not isinstance(message, str):
             raise TypeError("Message must be a string")
@@ -40,10 +45,28 @@ class GhostLLM:
 
         response = self.client.models.generate_content(
             model=self.model,
-            contents=message.strip(),
+            contents=self.build_contents(message.strip(), history),
             config={"system_instruction": SYSTEM_PROMPT},
         )
         return self.clean_reply(response.text)
+
+    def build_contents(self, message: str, history: list[dict] | None = None):
+        """Turn our history format into Gemini's format and add the new message.
+
+        Our database calls the AI's role "assistant", but Gemini expects "model".
+        With no history, the message is sent as a plain string (same as before).
+        """
+
+        if not history:
+            return message
+
+        contents = []
+        for item in history:
+            role = "model" if item["role"] == "assistant" else "user"
+            contents.append({"role": role, "parts": [{"text": item["content"]}]})
+
+        contents.append({"role": "user", "parts": [{"text": message}]})
+        return contents
 
     def clean_reply(self, text) -> str:
         """Strip markdown and extra whitespace so the reply reads well out loud."""
@@ -63,9 +86,14 @@ class GhostLLM:
 _default_llm = None
 
 
-def ask(message: str) -> str:
-    """Module-level helper used by main.py."""
+def get_llm() -> GhostLLM:
+    """Return the shared GhostLLM. Used as a FastAPI dependency so tests can swap in a fake."""
     global _default_llm
     if _default_llm is None:
         _default_llm = GhostLLM()
-    return _default_llm.ask(message)
+    return _default_llm
+
+
+def ask(message: str, history: list[dict] | None = None) -> str:
+    """Module-level helper."""
+    return get_llm().ask(message, history)
