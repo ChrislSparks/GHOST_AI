@@ -124,3 +124,33 @@ class TestHistory:
 
     def test_delete_missing_conversation_returns_404(self, client):
         assert client.delete("/conversations/999").status_code == 404
+
+
+class FailingModels:
+    def generate_content(self, model, contents, config):
+        err = Exception("503 UNAVAILABLE")
+        err.code = 503
+        raise err
+
+
+class TestFailedCalls:
+
+    def test_busy_gemini_returns_503_and_saves_nothing(self, client):
+        busy_llm = GhostLLM(client=type("C", (), {"models": FailingModels()})(),
+                            model="test-model", sleep=lambda s: None)
+        app.dependency_overrides[get_llm] = lambda: busy_llm
+
+        res = client.post("/chat", json={"message": "Hello"})
+        assert res.status_code == 503
+        assert client.get("/conversations/1").status_code == 404
+
+    def test_failed_call_keeps_existing_conversation_unchanged(self, client):
+        cid = client.post("/chat", json={"message": "Hello"}).json()["conversation_id"]
+
+        busy_llm = GhostLLM(client=type("C", (), {"models": FailingModels()})(),
+                            model="test-model", sleep=lambda s: None)
+        app.dependency_overrides[get_llm] = lambda: busy_llm
+
+        res = client.post("/chat", json={"message": "Still there?", "conversation_id": cid})
+        assert res.status_code == 503
+        assert len(client.get(f"/conversations/{cid}").json()["messages"]) == 2

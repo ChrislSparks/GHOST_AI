@@ -108,3 +108,66 @@ class TestCleanReply:
     # TC11: already clean text unchanged
     def test_clean_plain_text_unchanged(self):
         assert make_llm().clean_reply("It is 72 degrees today.") == "It is 72 degrees today."
+
+
+# ---------------------------------------------------------------------------
+# Retry when Gemini is temporarily overloaded
+# ---------------------------------------------------------------------------
+
+from backend.llm import GeminiBusyError
+
+
+class FakeGeminiError(Exception):
+    def __init__(self, code):
+        super().__init__(f"{code} error")
+        self.code = code
+
+
+class FlakyModels:
+    """Raises the given errors in order, then succeeds."""
+
+    def __init__(self, errors):
+        self.errors = list(errors)
+        self.calls = 0
+
+    def generate_content(self, model, contents, config):
+        self.calls += 1
+        if self.errors:
+            raise self.errors.pop(0)
+        return FakeResponse("Back online.")
+
+
+class FlakyClient:
+    def __init__(self, errors):
+        self.models = FlakyModels(errors)
+
+
+def make_flaky_llm(errors):
+    waits = []
+    client = FlakyClient(errors)
+    llm = GhostLLM(client=client, model="test-model", sleep=waits.append)
+    return llm, client, waits
+
+
+class TestRetry:
+
+    def test_retries_after_503_then_succeeds(self):
+        llm, client, waits = make_flaky_llm([FakeGeminiError(503)])
+        assert llm.ask("Hello") == "Back online."
+        assert client.models.calls == 2
+        assert waits == [1]
+
+    def test_gives_up_after_max_retries(self):
+        llm, client, waits = make_flaky_llm([FakeGeminiError(503)] * 5)
+        with pytest.raises(GeminiBusyError):
+            llm.ask("Hello")
+        assert client.models.calls == 3
+        assert waits == [1, 3]
+
+    @pytest.mark.parametrize("code", [400, 401, 403, 429])
+    def test_does_not_retry_other_errors(self, code):
+        llm, client, waits = make_flaky_llm([FakeGeminiError(code)])
+        with pytest.raises(FakeGeminiError):
+            llm.ask("Hello")
+        assert client.models.calls == 1
+        assert waits == []
