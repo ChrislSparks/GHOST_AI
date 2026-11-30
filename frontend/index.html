@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>G.H.O.S.T.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <canvas id="particles" class="particles" aria-hidden="true"></canvas>
+  <div class="backdrop" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- Boot sequence (plays once per browser session) -->
+  <div class="boot" id="boot" aria-hidden="true">
+    <div class="boot-lines" id="boot-lines"></div>
+  </div>
+
+  <div class="shell">
+    <!-- ================= Side panel ================= -->
+    <aside class="side">
+      <div class="core-wrap">
+        <svg class="core" id="status-eye" data-state="online" viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <radialGradient id="coreFill" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="35%" style="stop-color: var(--glow-1)" />
+              <stop offset="100%" style="stop-color: var(--glow-1); stop-opacity: 0" />
+            </radialGradient>
+          </defs>
+          <line class="cross" x1="100" y1="2" x2="100" y2="38" />
+          <line class="cross" x1="100" y1="162" x2="100" y2="198" />
+          <line class="cross" x1="2" y1="100" x2="38" y2="100" />
+          <line class="cross" x1="162" y1="100" x2="198" y2="100" />
+          <circle class="r ticks" cx="100" cy="100" r="90" />
+          <circle class="r arcs"  cx="100" cy="100" r="78" />
+          <circle class="r thin"  cx="100" cy="100" r="66" />
+          <circle class="r seg"   cx="100" cy="100" r="54" />
+          <g class="orbit"><circle class="orbit-dot" cx="100" cy="22" r="3.5" /></g>
+          <g class="orbit orbit-2"><circle class="orbit-dot" cx="100" cy="34" r="2.2" /></g>
+          <circle class="r inner" cx="100" cy="100" r="38" />
+          <circle class="halo" cx="100" cy="100" r="34" fill="url(#coreFill)" />
+          <circle class="pupil" cx="100" cy="100" r="11" />
+        </svg>
+      </div>
+
+      <h1 class="title" data-text="G.H.O.S.T.">G.H.O.S.T.</h1>
+      <p class="subtitle">AI voice assistant</p>
+
+      <div class="status-pill"><span class="status-dot"></span><span id="status-text">Online</span></div>
+
+      <dl class="readouts">
+        <div><dt>Session</dt><dd id="readout-session">----</dd></div>
+        <div><dt>Messages</dt><dd id="readout-count">0</dd></div>
+        <div><dt>Latency</dt><dd id="readout-latency">-- ms</dd></div>
+        <div><dt>Link</dt><dd id="readout-link">Secure</dd></div>
+      </dl>
+
+      <button class="btn-secondary" id="new-chat-btn" type="button">New chat</button>
+    </aside>
+
+    <!-- ================= Console ================= -->
+    <section class="console" id="console">
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+
+      <header class="console-bar">
+        <span>// Comms channel</span>
+        <span class="bar-right"><span class="blink"></span>Live</span>
+      </header>
+
+      <main class="chat" id="chat-log" aria-live="polite">
+        <div class="empty-state" id="empty-state">
+          <p class="empty-kicker">// Link established</p>
+          <p class="empty-title">Standing by<span class="caret">_</span></p>
+          <p class="empty-sub">Ask G.H.O.S.T. anything to begin.</p>
+        </div>
+      </main>
+
+      <form class="composer" id="chat-form" autocomplete="off">
+        <!-- Voice team: hook the mic button up in js/voice.js -->
+        <button class="btn-icon" id="mic-btn" type="button" title="Voice input (coming soon)" disabled>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
+          </svg>
+        </button>
+        <div class="input-frame">
+          <span class="prompt">&gt;</span>
+          <textarea id="message-input" rows="1" placeholder="Transmit a message..." maxlength="2000"></textarea>
+        </div>
+        <button class="btn-primary" id="send-btn" type="submit"><span>Send</span></button>
+      </form>
+    </section>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/chat.js"></script>
+</body>
+</html>

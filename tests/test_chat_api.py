@@ -154,3 +154,14 @@ class TestFailedCalls:
         res = client.post("/chat", json={"message": "Still there?", "conversation_id": cid})
         assert res.status_code == 503
         assert len(client.get(f"/conversations/{cid}").json()["messages"]) == 2
+
+
+class TestFrontend:
+
+    def test_home_page_serves_chat_ui(self, client):
+        res = client.get("/")
+        assert res.status_code == 200
+        assert "G.H.O.S.T." in res.text
+
+    def test_api_routes_still_work_with_frontend_mounted(self, client):
+        assert client.get("/health").json() == {"status": "Ghost online"}

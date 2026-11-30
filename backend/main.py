@@ -1,7 +1,9 @@
 import asyncio
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from contextlib import asynccontextmanager
 from backend.api import chat, history
@@ -33,3 +35,9 @@ app.include_router(history.router)
 @app.get("/health")
 def health():
     return {"status": "Ghost online"}
+
+
+# Serve the web frontend at http://127.0.0.1:8000/
+# Keep this LAST so it doesn't hide the API routes above.
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
