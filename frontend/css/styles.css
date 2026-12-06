@@ -511,3 +511,73 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 }
 .btn-icon.speaking { color: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 14px var(--cyan-glow); }
 @keyframes mic-pulse { 50% { box-shadow: 0 0 4px rgba(126, 255, 170, 0.2); } }
+
+/* ================= Reminder Alerts ================= */
+
+.reminder-alerts {
+  position: fixed;
+  top: 22px;
+  right: 22px;
+  z-index: 20;
+
+  display: grid;
+  gap: 12px;
+
+  width: min(360px, calc(100vw - 44px));
+}
+
+.reminder-alert {
+  padding: 16px 18px;
+
+  border: 1px solid var(--cyan);
+  background: rgba(7, 19, 29, 0.96);
+  color: var(--text);
+
+  box-shadow: 0 0 22px rgba(110, 227, 255, 0.24);
+
+  animation: reminder-alert-in 0.25s ease-out;
+}
+
+.reminder-alert strong {
+  display: block;
+
+  color: var(--cyan);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.reminder-alert p {
+  margin: 8px 0 4px;
+  line-height: 1.35;
+}
+
+.reminder-alert small {
+  color: var(--muted);
+}
+
+.reminder-alert button {
+  margin-top: 12px;
+  padding: 6px 12px;
+
+  color: var(--cyan);
+  border: 1px solid var(--line-strong);
+  background: transparent;
+
+  cursor: pointer;
+}
+
+.reminder-alert button:hover {
+  background: rgba(110, 227, 255, 0.1);
+}
+
+@keyframes reminder-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
