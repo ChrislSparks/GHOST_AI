@@ -39,8 +39,12 @@ class Reminder(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     message: Mapped[str] = mapped_column(String(500))
     remind_at: Mapped[datetime] = mapped_column(DateTime)
+    # once, daily, weekly, or monthly
+    recurrence: Mapped[str] = mapped_column(String(20), default="once")
     is_triggered: Mapped[bool] = mapped_column(Boolean, default=False)
     is_acknowledged: Mapped[bool] = mapped_column(Boolean, default=False)
+    #indicates that the frontend has an alert waiting to be dismissed
+    alert_ready: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 class UserSettings(Base):

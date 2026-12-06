@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from backend.db.models import Conversation, Message, Reminder
+VALID_RECURRENCES = {"once", "daily", "weekly", "monthly"}
 
 # Retrieve the current UTC time without timezone information
 def _utc_now() -> datetime:
@@ -68,10 +69,14 @@ class DatabaseService:
         return message
 
     # Creates a reminder and adds it to the database
-    def create_reminder(self, message: str, remind_at: datetime) -> Reminder:
+    def create_reminder(self, message: str, remind_at: datetime, recurrence: str = "once") -> Reminder:
         message = message.strip()
         if not message:
             raise ValueError("Reminder message cannot be empty.")
+
+        recurrence = recurrence.lower().strip()
+        if recurrence not in VALID_RECURRENCES:
+            raise ValueError("Recurrence must be once, daily, weekly, or monthly.")
 
         if remind_at.tzinfo is not None:
             remind_at = remind_at.astimezone(timezone.utc).replace(tzinfo=None)
@@ -79,7 +84,7 @@ class DatabaseService:
         if remind_at <= _utc_now():
             raise ValueError("Reminder time must be in the future.")
 
-        reminder = Reminder(message=message, remind_at=remind_at)
+        reminder = Reminder(message=message, remind_at=remind_at, recurrence=recurrence)
         self.db.add(reminder)
         self.db.commit()
         self.db.refresh(reminder)
@@ -111,6 +116,8 @@ class DatabaseService:
         if reminder is None:
             raise ValueError(f"Reminder with id {reminder_id} does not exist.")
         reminder.is_triggered = True
+        reminder.alert_ready = True  # Set alert_ready to True when triggered
+        reminder.is_acknowledged = False  # Reset is_acknowledged to False when triggered
         self.db.commit()
         self.db.refresh(reminder)
         return reminder
@@ -120,8 +127,8 @@ class DatabaseService:
         now = now or _utc_now()
         stmt = (
             select(Reminder)
+            .where(Reminder.alert_ready.is_(True))
             .where(Reminder.is_acknowledged.is_(False))
-            .where(Reminder.remind_at <= now)
             .order_by(Reminder.remind_at)
         )
         return list(self.db.scalars(stmt))
@@ -132,6 +139,7 @@ class DatabaseService:
         if reminder is None:
             raise ValueError(f"Reminder with id {reminder_id} does not exist.")
         reminder.is_acknowledged = True
+        reminder.alert_ready = False  # Set alert_ready to False when acknowledged
         self.db.commit()
         self.db.refresh(reminder)
         return reminder
