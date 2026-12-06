@@ -165,3 +165,65 @@ class TestFrontend:
 
     def test_api_routes_still_work_with_frontend_mounted(self, client):
         assert client.get("/health").json() == {"status": "Ghost online"}
+
+
+class TestConversationLog:
+
+    def send(self, client, message, cid=None, input_type="text"):
+        body = {"message": message, "input_type": input_type}
+        if cid is not None:
+            body["conversation_id"] = cid
+        return client.post("/chat", json=body).json()["conversation_id"]
+
+    def test_empty_list(self, client):
+        res = client.get("/conversations")
+        assert res.status_code == 200
+        assert res.json() == []
+
+    def test_lists_newest_activity_first_with_summary(self, client):
+        first = self.send(client, "First chat")
+        second = self.send(client, "Second chat")
+        self.send(client, "Back to the first one", cid=first, input_type="voice")
+
+        data = client.get("/conversations").json()
+        assert [c["conversation_id"] for c in data] == [first, second]
+
+        top = data[0]
+        assert top["title"] == "First chat"
+        assert top["message_count"] == 4
+        assert top["voice_count"] == 1
+        assert top["preview"] == "Reply 3"  # last message in the conversation
+        assert "last_activity" in top and "created_at" in top
+
+    def test_search_matches_titles_and_messages(self, client):
+        weather = self.send(client, "What's the weather like")
+        self.send(client, "Tell me a joke")
+        self.send(client, "Remember the word pineapple", cid=weather)
+
+        assert [c["conversation_id"] for c in client.get("/conversations?q=WEATHER").json()] == [weather]
+        assert [c["conversation_id"] for c in client.get("/conversations?q=pineapple").json()] == [weather]
+        assert client.get("/conversations?q=nothing-matches").json() == []
+
+    def test_deleted_conversation_disappears_from_list(self, client):
+        cid = self.send(client, "Delete me")
+        client.delete(f"/conversations/{cid}")
+        assert client.get("/conversations").json() == []
+
+    def test_rename(self, client):
+        cid = self.send(client, "Old title")
+        res = client.patch(f"/conversations/{cid}", json={"title": "  Trip planning  "})
+        assert res.status_code == 200
+        assert res.json()["title"] == "Trip planning"
+        assert client.get(f"/conversations/{cid}").json()["title"] == "Trip planning"
+
+    def test_rename_empty_title_returns_400(self, client):
+        cid = self.send(client, "Hello")
+        assert client.patch(f"/conversations/{cid}", json={"title": "   "}).status_code == 400
+
+    def test_rename_missing_conversation_returns_404(self, client):
+        assert client.patch("/conversations/999", json={"title": "x"}).status_code == 404
+
+    def test_log_page_is_served(self, client):
+        res = client.get("/pages/log.html")
+        assert res.status_code == 200
+        assert "log.js" in res.text

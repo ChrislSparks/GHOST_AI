@@ -1,7 +1,7 @@
 # Create, Read, Update, Delete (CRUD) functions for the database
 
 from datetime import datetime, timezone
-from sqlalchemy import select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 from backend.db.models import Conversation, Message, Reminder
 VALID_RECURRENCES = {"once", "daily", "weekly", "monthly"}
@@ -37,6 +37,59 @@ class DatabaseService:
         if limit is not None:
             stmt = stmt.limit(limit)
         return list(reversed(self.db.scalars(stmt).all()))
+
+    # Lists conversations with a summary of each, most recently active first.
+    # search (optional) matches the title or any message text, case-insensitive.
+    def list_conversations(self, search: str | None = None) -> list[dict]:
+        stats = (
+            select(
+                Message.conversation_id.label("cid"),
+                func.count(Message.id).label("message_count"),
+                func.sum(case((Message.input_type == "voice", 1), else_=0)).label("voice_count"),
+                func.max(Message.created_at).label("last_at"),
+                func.max(Message.id).label("last_id"),
+            )
+            .group_by(Message.conversation_id)
+            .subquery()
+        )
+
+        stmt = (
+            select(Conversation, stats.c.message_count, stats.c.voice_count, stats.c.last_at, Message.content)
+            .outerjoin(stats, stats.c.cid == Conversation.id)
+            .outerjoin(Message, Message.id == stats.c.last_id)
+        )
+
+        if search and search.strip():
+            pattern = f"%{search.strip()}%"
+            matching = select(Message.conversation_id).where(Message.content.ilike(pattern))
+            stmt = stmt.where(or_(Conversation.title.ilike(pattern), Conversation.id.in_(matching)))
+
+        rows = self.db.execute(stmt).all()
+        results = [
+            {
+                "conversation": convo,
+                "message_count": count or 0,
+                "voice_count": int(voice or 0),
+                "last_activity": last_at or convo.created_at,
+                "preview": (preview or "")[:160],
+            }
+            for convo, count, voice, last_at, preview in rows
+        ]
+        results.sort(key=lambda r: (r["last_activity"], r["conversation"].id), reverse=True)
+        return results
+
+    # Renames a conversation; returns None if it doesn't exist
+    def rename_conversation(self, conversation_id: int, title: str) -> Conversation | None:
+        title = title.strip()
+        if not title:
+            raise ValueError("Title cannot be empty")
+        conversation = self.get_conversation(conversation_id)
+        if conversation is None:
+            return None
+        conversation.title = title[:200]
+        self.db.commit()
+        self.db.refresh(conversation)
+        return conversation
 
     # Deletes a conversation and all of its messages; returns False if it didn't exist
     def delete_conversation(self, conversation_id: int) -> bool:

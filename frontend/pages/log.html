@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>G.H.O.S.T. – Log</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+  <canvas id="particles" class="particles" aria-hidden="true"></canvas>
+  <div class="backdrop" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <div class="shell">
+    <!-- ================= Side panel ================= -->
+    <aside class="side">
+      <div class="core-wrap">
+        <svg class="core" id="status-eye" data-state="online" viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <radialGradient id="coreFill" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="35%" style="stop-color: var(--glow-1)" />
+              <stop offset="100%" style="stop-color: var(--glow-1); stop-opacity: 0" />
+            </radialGradient>
+          </defs>
+          <line class="cross" x1="100" y1="2" x2="100" y2="38" />
+          <line class="cross" x1="100" y1="162" x2="100" y2="198" />
+          <line class="cross" x1="2" y1="100" x2="38" y2="100" />
+          <line class="cross" x1="162" y1="100" x2="198" y2="100" />
+          <circle class="r ticks" cx="100" cy="100" r="90" />
+          <circle class="r arcs"  cx="100" cy="100" r="78" />
+          <circle class="r thin"  cx="100" cy="100" r="66" />
+          <circle class="r seg"   cx="100" cy="100" r="54" />
+          <g class="orbit"><circle class="orbit-dot" cx="100" cy="22" r="3.5" /></g>
+          <g class="orbit orbit-2"><circle class="orbit-dot" cx="100" cy="34" r="2.2" /></g>
+          <circle class="r inner" cx="100" cy="100" r="38" />
+          <circle class="halo" cx="100" cy="100" r="34" fill="url(#coreFill)" />
+          <circle class="pupil" cx="100" cy="100" r="11" />
+        </svg>
+      </div>
+
+      <h1 class="title" data-text="G.H.O.S.T.">G.H.O.S.T.</h1>
+      <p class="subtitle">AI voice assistant</p>
+
+      <div class="status-pill"><span class="status-dot"></span><span id="status-text">Archive</span></div>
+
+      <nav class="nav" aria-label="Pages">
+        <a href="/">Chat</a>
+        <a href="/pages/log.html" class="active" aria-current="page">Log</a>
+        <a href="/pages/config.html">Settings</a>
+      </nav>
+
+      <dl class="readouts">
+        <div><dt>Logs</dt><dd id="stat-logs">--</dd></div>
+        <div><dt>Messages</dt><dd id="stat-messages">--</dd></div>
+        <div><dt>Voice</dt><dd id="stat-voice">--</dd></div>
+        <div><dt>Since</dt><dd id="stat-since">--</dd></div>
+      </dl>
+
+      <a class="btn-secondary" href="/" id="new-chat-link">New chat</a>
+    </aside>
+
+    <!-- ================= Log console ================= -->
+    <section class="console" id="console">
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+
+      <header class="console-bar">
+        <span>// Conversation log</span>
+        <span class="bar-right" id="result-count">--</span>
+      </header>
+
+      <div class="log-toolbar">
+        <div class="input-frame search-frame">
+          <span class="prompt">&gt;</span>
+          <input id="search" type="search" placeholder="Search conversations..." autocomplete="off" aria-label="Search conversations">
+        </div>
+      </div>
+
+      <main class="log-list" id="log-list" aria-live="polite">
+        <div class="empty-state" id="log-empty" hidden>
+          <p class="empty-kicker" id="log-empty-kicker">// Archive empty</p>
+          <p class="empty-title" id="log-empty-title">No logs yet</p>
+          <p class="empty-sub" id="log-empty-sub">Conversations you have with G.H.O.S.T. will appear here.</p>
+        </div>
+      </main>
+    </section>
+  </div>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/effects.js"></script>
+  <script src="../js/log.js"></script>
+</body>
+</html>
