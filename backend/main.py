@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from contextlib import asynccontextmanager
-from backend.api import chat, history, voice, reminders, settings
+from backend.api import chat, history, voice, reminders, settings, wakeword
 from backend.db.database import init_db
 from backend.scheduler import reminder_loop
 
@@ -54,6 +54,7 @@ app.include_router(history.router)
 app.include_router(voice.router)
 app.include_router(reminders.router)
 app.include_router(settings.router)
+app.include_router(wakeword.router)
 
 
 @app.get("/health")

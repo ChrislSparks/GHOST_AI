@@ -954,6 +954,26 @@ input[type="range"]::-moz-range-thumb {
 .sound-style + .set-help { margin-top: 8px; }
 .greeting-row { margin-top: 18px; }
 
+/* ================= Hands-free wake word button ================= */
+.wake-btn[data-state="loading"] { color: var(--amber); border-color: rgba(255, 179, 71, 0.5); animation: blink 0.9s infinite; }
+.wake-btn[data-state="armed"] {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  box-shadow: 0 0 14px var(--cyan-glow), inset 0 0 10px rgba(110, 227, 255, 0.15);
+}
+.wake-btn[data-state="armed"] svg path { animation: wake-ping 2.2s ease-in-out infinite; }
+.wake-btn[data-state="paused"] { color: var(--cyan); border-color: var(--line-strong); opacity: 0.7; }
+.wake-btn[data-state="error"] { color: var(--error); border-color: rgba(255, 82, 82, 0.5); }
+@keyframes wake-ping { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+.wake-indicator {
+  margin-right: 14px;
+  padding: 1px 8px;
+  color: var(--cyan);
+  border: 1px solid var(--line-strong);
+  letter-spacing: 0.16em;
+}
+
 /* ================= Smaller screens ================= */
 @media (max-width: 860px) {
   .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; padding: 14px; gap: 14px; }

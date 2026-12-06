@@ -53,6 +53,8 @@
     else if (next === "speaking") setStatus("speaking");
     else if (next === "idle" && !busy) setStatus("online");
     if (next !== "listening" && next !== "speaking") setLevel(0);
+    // Let other features (the wake word) know when G.H.O.S.T. is busy or free again
+    document.dispatchEvent(new CustomEvent("ghost:voice-mode", { detail: next }));
   }
 
   // Makes the core pulse with the actual volume (0..1)
@@ -497,6 +499,15 @@
   // ---------------------------------------------------------------------------
   // Controls
   // ---------------------------------------------------------------------------
+  // Used by the wake word: start listening as if the mic button was clicked
+  window.ghostVoice = {
+    mode: () => mode,
+    listen() {
+      getAudioContext();
+      if (mode === "idle" && !busy) startListening();
+    },
+  };
+
   micBtn.addEventListener("click", () => {
     getAudioContext(); // browsers only allow audio after a click
     if (mode === "listening") stopListening(false);
