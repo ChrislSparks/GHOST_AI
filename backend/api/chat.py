@@ -62,9 +62,9 @@ def chat(body: ChatIn, db: Session = Depends(get_db), llm: GhostLLM = Depends(ge
                 )
                 local_remind_at = reminder.remind_at + timedelta(minutes=body.timezone_offset_minutes)
 
-                scheduled_time = local_remind_at.strftime(
-                    "%B %-d at %-I:%M %p UTC"
-                )
+                date_part = local_remind_at.strftime("%B %d").replace(" 0", " ")
+                time_part = local_remind_at.strftime("%I:%M %p").lstrip("0")
+                scheduled_time = f"{date_part} at {time_part}"
 
                 if reminder.recurrence == "once":
                     repeat_text = "one time"
