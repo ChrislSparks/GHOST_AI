@@ -73,8 +73,15 @@ def parse_reminder(
     if not is_reminder:
         return None
 
-    now = now or datetime.now(timezone.utc).replace(tzinfo=None)
+    if now is None:
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
 
+    # Convert the current UTC time into the user's local time
+    # before comparing it with the requested reminder time.
+    now = now + timedelta(
+        minutes=timezone_offset_minutes
+    )
+    
     recurrence = "once"
 
     recurring_match = re.search(
