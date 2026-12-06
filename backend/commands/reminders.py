@@ -74,7 +74,7 @@ def parse_reminder(
         return None
 
     if now is None:
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
 
     # Convert the current UTC time into the user's local time
     # before comparing it with the requested reminder time.
