@@ -117,7 +117,7 @@ async function sendMessage(text, inputType = "text") {
   const started = performance.now();
 
   try {
-    const body = { message: text, input_type: inputType };
+    const body = { message: text, input_type: inputType, timezone_offset_minutes: -new Date().getTimezoneOffset() };
     if (conversationId) body.conversation_id = Number(conversationId);
 
     const data = await api("/chat", { method: "POST", body: JSON.stringify(body) });
