@@ -37,6 +37,6 @@ def init_db():
                       "alert_ready": "BOOLEAN NOT NULL DEFAULT 0" 
                       }
         with engine.begin() as connection:
-            for name, definition in addition.items():
+            for name, definition in additions.items():
                 if name not in columns:
                     connection.execute(text(f"ALTER TABLE REMINDERS " f"ADD COLUMN {name} {definition}"))
