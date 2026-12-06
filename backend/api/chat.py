@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from backend.db.crud import DatabaseService
 from backend.db.database import get_db
 from backend.llm import GeminiBusyError, GhostLLM, get_llm
+from backend.commands.reminders import parse_reminder
 
 router = APIRouter(tags=["chat"])
 
@@ -20,6 +21,7 @@ class ChatIn(BaseModel):
     message: str
     conversation_id: int | None = None  # leave empty to start a new conversation
     input_type: str = "text"            # "text" or "voice"
+    timezone_offset_minutes: int = 0
 
 
 class ChatOut(BaseModel):
@@ -30,6 +32,7 @@ class ChatOut(BaseModel):
 @router.post("/chat", response_model=ChatOut)
 def chat(body: ChatIn, db: Session = Depends(get_db), llm: GhostLLM = Depends(get_llm)):
     service = DatabaseService(db)
+    reminder_request = parse_reminder(body.message, timezone_offset_minutes=body.timezone_offset_minutes)
 
     # Look up an existing conversation, but don't create a new one yet
     conversation = None
@@ -42,6 +45,63 @@ def chat(body: ChatIn, db: Session = Depends(get_db), llm: GhostLLM = Depends(ge
             {"role": m.role, "content": m.content}
             for m in service.get_messages(conversation.id, limit=HISTORY_LIMIT)
         ]
+        # Handle reminder commands before sending the message to Gemini.
+    # This ensures reminders are stored even if Gemini is unavailable.
+    if reminder_request is not None:
+        if "error" in reminder_request:
+            reply = reminder_request["error"]
+
+        else:
+            try:
+                reminder = service.create_reminder(
+                    message=reminder_request["message"],
+                    remind_at=reminder_request["remind_at"],
+                    recurrence=reminder_request["recurrence"],
+                )
+
+                scheduled_time = reminder.remind_at.strftime(
+                    "%B %-d at %-I:%M %p UTC"
+                )
+
+                if reminder.recurrence == "once":
+                    repeat_text = "one time"
+                else:
+                    repeat_text = reminder.recurrence
+
+                reply = (
+                    f"Reminder set: {reminder.message} — "
+                    f"{scheduled_time} ({repeat_text})."
+                )
+
+            except ValueError as error:
+                raise HTTPException(
+                    status_code=400,
+                    detail=str(error),
+                )
+
+        if conversation is None:
+            conversation = service.create_conversation(
+                title=body.message.strip()[:50]
+                or "New conversation"
+            )
+
+        service.add_message(
+            conversation.id,
+            "user",
+            body.message.strip(),
+            body.input_type,
+        )
+
+        service.add_message(
+            conversation.id,
+            "assistant",
+            reply,
+        )
+
+        return ChatOut(
+            conversation_id=conversation.id,
+            reply=reply,
+        )
 
     try:
         reply = llm.ask(body.message, history)
