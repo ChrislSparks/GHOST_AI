@@ -3,6 +3,7 @@
 # so G.H.O.S.T. remembers earlier messages in the same conversation.
 
 from fastapi import APIRouter, Depends, HTTPException
+from datetime import timedelta
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -58,8 +59,9 @@ def chat(body: ChatIn, db: Session = Depends(get_db), llm: GhostLLM = Depends(ge
                     remind_at=reminder_request["remind_at"],
                     recurrence=reminder_request["recurrence"],
                 )
+                local_remind_at = reminder.remind_at + timedelta(minutes=body.timezone_offset_minutes)
 
-                scheduled_time = reminder.remind_at.strftime(
+                scheduled_time = local_remind_at.strftime(
                     "%B %-d at %-I:%M %p UTC"
                 )
 
@@ -70,7 +72,7 @@ def chat(body: ChatIn, db: Session = Depends(get_db), llm: GhostLLM = Depends(ge
 
                 reply = (
                     f"Reminder set: {reminder.message} — "
-                    f"{scheduled_time} ({repeat_text})."
+                    f"{scheduled_time} local time ({repeat_text})."
                 )
 
             except ValueError as error:
