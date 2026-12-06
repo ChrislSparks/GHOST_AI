@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261206">
+  <link rel="stylesheet" href="../css/styles.css?v=20261206b">
 </head>
 <body>
   <canvas id="particles" class="particles" aria-hidden="true"></canvas>
@@ -111,6 +111,40 @@
           <p class="set-help" id="length-help"></p>
         </fieldset>
 
+        <!-- Interface (saved in this browser, applies right away) -->
+        <fieldset class="set-section">
+          <legend><span class="set-num">05</span> Interface</legend>
+          <div class="toggle-row">
+            <div>
+              <p class="toggle-title">Startup sound</p>
+              <p class="set-help">Play the power-up sound when G.H.O.S.T. boots. Saved on this device.</p>
+            </div>
+            <div class="toggle-actions">
+              <button class="btn-ghost" id="test-startup" type="button">Play</button>
+              <button class="switch" id="startup-sound" type="button" role="switch" aria-checked="true" aria-label="Startup sound">
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+          </div>
+          <div class="segmented sound-style" id="sound-style" role="radiogroup" aria-label="Startup sound style">
+            <button class="seg-btn" type="button" role="radio" data-value="reactor">Reactor</button>
+            <button class="seg-btn" type="button" role="radio" data-value="classic">Classic</button>
+          </div>
+          <p class="set-help" id="sound-style-help"></p>
+
+          <div class="toggle-row greeting-row">
+            <div>
+              <p class="toggle-title">Spoken greeting</p>
+              <p class="set-help">G.H.O.S.T. says "Ghost online, welcome back" in its voice when it boots. Saved on this device.</p>
+            </div>
+            <div class="toggle-actions">
+              <button class="switch" id="boot-voice" type="button" role="switch" aria-checked="true" aria-label="Spoken greeting">
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+          </div>
+        </fieldset>
+
         <p class="form-error" id="form-error" role="alert" hidden></p>
       </form>
 
@@ -121,8 +155,8 @@
     </section>
   </div>
 
-  <script src="../js/app.js?v=20261206"></script>
-  <script src="../js/effects.js?v=20261206"></script>
-  <script src="../js/settings.js?v=20261206"></script>
+  <script src="../js/app.js?v=20261206b"></script>
+  <script src="../js/effects.js?v=20261206b"></script>
+  <script src="../js/settings.js?v=20261206b"></script>
 </body>
 </html>

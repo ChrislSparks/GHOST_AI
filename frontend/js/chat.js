@@ -110,7 +110,11 @@ function glitch() {
 // ---------------------------------------------------------------------------
 // Returns G.H.O.S.T.'s reply text, or null if something went wrong.
 // voice.js calls this with inputType "voice" and then speaks the reply.
-async function sendMessage(text, inputType = "text") {
+// Returns G.H.O.S.T.'s reply text, or null if something went wrong.
+// With { deferReply: true } (used for voice), the "processing" indicator stays up and the
+// reply isn't shown yet: it returns { reply, reveal } and voice.js calls reveal() the moment
+// G.H.O.S.T. starts speaking, so the text and the voice appear together.
+async function sendMessage(text, inputType = "text", { deferReply = false } = {}) {
   addBubble("user", text);
   const typing = showTyping();
   setBusy(true);
@@ -125,9 +129,25 @@ async function sendMessage(text, inputType = "text") {
     readoutLatency.textContent = Math.round(performance.now() - started) + " ms";
     conversationId = String(data.conversation_id);
     storage.set(CONVO_KEY, conversationId);
-    typing.remove();
+    const show = () => {
+      typing.remove();
+      addBubble("assistant", data.reply, { decode: true });
+    };
+
+    if (deferReply) {
+      let shown = false;
+      const reveal = () => {
+        if (shown) return;
+        shown = true;
+        busy = false;               // let the user type again, but leave the status to voice.js
+        sendBtn.disabled = false;
+        show();
+      };
+      return { reply: data.reply, reveal };
+    }
+
     setBusy(false);
-    addBubble("assistant", data.reply, { decode: true });
+    show();
     return data.reply;
   } catch (err) {
     typing.remove();

@@ -1,8 +1,11 @@
 # G.H.O.S.T. - Voice API
 # POST /voice/transcribe : send recorded audio (raw body), get back the text
 # POST /voice/speak      : send text, get back WAV audio of G.H.O.S.T. speaking
+# GET  /voice/boot-line  : the spoken startup greeting ("Ghost online. Welcome back, Alex.")
 
+import hashlib
 import logging
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -75,5 +78,48 @@ def speak(body: SpeakIn, tts: TextToSpeech = Depends(get_tts), db: Session = Dep
     except Exception as e:
         logger.warning("Speech generation failed: %s", e)
         raise gemini_error(e)
+
+    return Response(content=audio, media_type="audio/wav")
+
+
+# ---------------------------------------------------------------------------
+# Startup greeting
+# Generated once per voice + name and saved to disk, so it plays instantly at boot
+# without calling Gemini every time (faster, and saves free-tier quota).
+# ---------------------------------------------------------------------------
+BOOT_CACHE_DIR = Path(__file__).resolve().parent.parent / "voice" / "cache"
+DEFAULT_NAME = "user"
+
+
+def boot_line_text(display_name: str | None) -> str:
+    name = (display_name or "").strip()
+    if name and name.lower() != DEFAULT_NAME:
+        return f"Ghost online. Welcome back, {name}."
+    return "Ghost online. All systems ready."
+
+
+@router.get("/boot-line")
+def boot_line(tts: TextToSpeech = Depends(get_tts), db: Session = Depends(get_db)):
+    settings = DatabaseService(db).get_settings()
+    voice = settings.voice_name or tts.voice
+    text = boot_line_text(settings.display_name)
+
+    key = hashlib.sha1(f"{voice}|{text}".encode()).hexdigest()[:16]
+    cached = BOOT_CACHE_DIR / f"boot_{key}.wav"
+    if cached.exists():
+        return Response(content=cached.read_bytes(), media_type="audio/wav")
+
+    try:
+        with timed("boot greeting (Gemini, first time only)", chars=len(text)):
+            audio = tts.synthesize(text, voice)
+    except Exception as e:
+        logger.warning("Boot greeting failed: %s", e)
+        raise gemini_error(e)
+
+    try:
+        BOOT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        cached.write_bytes(audio)
+    except OSError as e:
+        logger.warning("Couldn't save boot greeting: %s", e)  # still play it this time
 
     return Response(content=audio, media_type="audio/wav")

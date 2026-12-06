@@ -280,6 +280,63 @@ window.addEventListener("beforeunload", (e) => {
 });
 
 // ---------------------------------------------------------------------------
+// Interface: startup sound (stored in this browser, applies immediately)
+// ---------------------------------------------------------------------------
+const startupSwitch = document.getElementById("startup-sound");
+const testStartup = document.getElementById("test-startup");
+
+function renderStartupSwitch() {
+  const on = startupSoundEnabled();
+  startupSwitch.setAttribute("aria-checked", String(on));
+  startupSwitch.classList.toggle("on", on);
+}
+
+startupSwitch.addEventListener("click", () => {
+  const on = !startupSoundEnabled();
+  storage.set(STARTUP_SOUND_KEY, on ? "on" : "off");
+  renderStartupSwitch();
+});
+
+const styleButtons = document.querySelectorAll("#sound-style .seg-btn");
+const styleHelp = document.getElementById("sound-style-help");
+const STYLE_DESCRIPTIONS = {
+  reactor: "Reactor: an energy core spins up, crackles, and locks in with a heavy thump and a glowing hum.",
+  classic: "Classic: a sci-fi power-up sweep with a bright chime.",
+};
+
+function renderStyle() {
+  const current = startupStyle();
+  styleButtons.forEach((b) => {
+    const on = b.dataset.value === current;
+    b.classList.toggle("selected", on);
+    b.setAttribute("aria-checked", String(on));
+  });
+  styleHelp.textContent = STYLE_DESCRIPTIONS[current];
+}
+
+styleButtons.forEach((b) => b.addEventListener("click", () => {
+  storage.set(STARTUP_STYLE_KEY, b.dataset.value);
+  renderStyle();
+  playStartupWithGreeting(fetchGreeting()); // preview the style you just picked
+}));
+
+testStartup.addEventListener("click", () => playStartupWithGreeting(fetchGreeting()));
+
+const bootVoiceSwitch = document.getElementById("boot-voice");
+function renderBootVoiceSwitch() {
+  const on = bootVoiceEnabled();
+  bootVoiceSwitch.setAttribute("aria-checked", String(on));
+  bootVoiceSwitch.classList.toggle("on", on);
+}
+bootVoiceSwitch.addEventListener("click", () => {
+  storage.set(BOOT_VOICE_KEY, bootVoiceEnabled() ? "off" : "on");
+  renderBootVoiceSwitch();
+});
+renderBootVoiceSwitch();
+renderStartupSwitch();
+renderStyle();
+
+// ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
 (async function init() {

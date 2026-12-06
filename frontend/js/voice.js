@@ -15,6 +15,7 @@
   const SILENCE_MS = 1300;        // stop recording after this much silence once you've spoken
   const NO_SPEECH_MS = 7000;      // give up if you don't say anything for this long
   const MAX_RECORD_MS = 30000;    // hard limit per message
+  const REVEAL_MAX_WAIT_MS = 6000;  // show the reply text after this even if the voice isn't ready yet
   const TRANSCRIBE_TIMEOUT_MS = 35000; // stop waiting on transcription after this (server gives up sooner)
 
   const micBtn = document.getElementById("mic-btn");
@@ -207,15 +208,15 @@
     }
 
     setMode("sending");
-    let reply;
+    let result;
     try {
-      reply = await sendMessage(text, "voice");
+      result = await sendMessage(text, "voice", { deferReply: true });
     } catch (err) {
       // Never leave the page stuck: show what went wrong instead
       console.error(err);
       return voiceError("Something went wrong sending your message. Try refreshing the page.");
     }
-    if (reply) speak(reply);
+    if (result) speak(result.reply, result.reveal);
     else setMode("idle");
   }
 
@@ -310,38 +311,66 @@
   let speakSession = 0;
   const stillSpeaking = (session) => mode === "speaking" && session === speakSession;
 
-  async function speak(text) {
+  // onStart (optional) runs once, the moment G.H.O.S.T. starts talking. chat.js uses it to
+  // show the reply text at the same time as the voice. It always runs eventually: after
+  // REVEAL_MAX_WAIT_MS at the latest, or right away if speaking fails or is cancelled.
+  let revealPending = null;
+
+  async function speak(text, onStart) {
+    let revealed = false;
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
+      revealPending = null;
+      if (onStart) onStart();
+    };
+    revealPending = reveal;
+    const safety = setTimeout(reveal, REVEAL_MAX_WAIT_MS);
+
     text = forSpeech(text);
     setMode("speaking");
+    setStatus("thinking"); // still generating the voice
     const session = ++speakSession;
 
-    const parts = splitForSpeech(text);
-    const requests = parts.map(fetchSpeech); // start every part right away
-    requests.forEach((r) => r.catch(() => {})); // avoid "unhandled rejection" noise if we stop early
+    try {
+      const parts = splitForSpeech(text);
+      const requests = parts.map(fetchSpeech); // start every part right away
+      requests.forEach((r) => r.catch(() => {})); // avoid "unhandled rejection" noise if we stop early
 
-    for (let i = 0; i < parts.length; i++) {
-      let blob;
-      try {
-        blob = await requests[i];
-      } catch {
-        // Gemini voice failed: say the rest with the browser's voice instead
-        if (stillSpeaking(session)) speakWithBrowser(parts.slice(i).join(" "));
-        return;
+      for (let i = 0; i < parts.length; i++) {
+        let blob;
+        try {
+          blob = await requests[i];
+        } catch {
+          // Gemini voice failed: say the rest with the browser's voice instead
+          if (stillSpeaking(session)) {
+            reveal();
+            setStatus("speaking");
+            speakWithBrowser(parts.slice(i).join(" "));
+          }
+          return;
+        }
+        if (!stillSpeaking(session)) return; // user cancelled
+        const finished = await playAudio(getAudioContext(), blob, () => {
+          reveal();
+          setStatus("speaking");
+        });
+        if (!finished) {
+          if (stillSpeaking(session)) setMode("idle");
+          return;
+        }
       }
-      if (!stillSpeaking(session)) return; // user cancelled
-      const finished = await playAudio(getAudioContext(), blob);
-      if (!finished) {
-        if (stillSpeaking(session)) setMode("idle");
-        return;
-      }
+      if (stillSpeaking(session)) setMode("idle");
+    } finally {
+      clearTimeout(safety);
+      reveal(); // the text always ends up on screen
     }
-    if (stillSpeaking(session)) setMode("idle");
   }
 
   // Plays one piece of G.H.O.S.T.'s voice through the effects chain. Resolves true when it
   // finishes, false if it was stopped or failed. An <audio> element is used so the speaking
   // speed from settings can change without changing the pitch.
-  function playAudio(ctx, blob) {
+  function playAudio(ctx, blob, onPlaying) {
     return new Promise((resolve) => {
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
@@ -373,7 +402,12 @@
       playback = { audio, stop: () => { audio.pause(); finish(false); } };
       audio.onended = () => finish(true);
       audio.onerror = () => finish(false);
-      audio.play().then(() => watchLevel(analyser)).catch(() => finish(false));
+      audio.play()
+        .then(() => {
+          watchLevel(analyser);
+          if (onPlaying) onPlaying();
+        })
+        .catch(() => finish(false));
     });
   }
 
@@ -450,6 +484,7 @@
   }
 
   function stopSpeaking() {
+    if (revealPending) revealPending(); // cancelled before the voice started: show the text now
     if (playback) {
       playback.stop();
       playback = null;

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261206">
+  <link rel="stylesheet" href="css/styles.css?v=20261206b">
 </head>
 <body>
   <canvas id="particles" class="particles" aria-hidden="true"></canvas>
@@ -15,8 +15,19 @@
   <div class="vignette" aria-hidden="true"></div>
 
   <!-- Boot sequence (plays once per browser session) -->
-  <div class="boot" id="boot" aria-hidden="true">
-    <div class="boot-lines" id="boot-lines"></div>
+  <div class="boot" id="boot">
+    <div class="boot-activate" id="boot-activate">
+      <button type="button" class="activate-btn" aria-label="Activate G.H.O.S.T.">
+        <span class="activate-ring r1"></span>
+        <span class="activate-ring r2"></span>
+        <span class="activate-ring r3"></span>
+        <span class="activate-core"></span>
+      </button>
+      <p class="activate-title">G.H.O.S.T.</p>
+      <p class="activate-cta">[ Press to activate ]</p>
+      <p class="activate-hint">Click or press any key</p>
+    </div>
+    <div class="boot-lines" id="boot-lines" aria-hidden="true"></div>
   </div>
 
   <div class="shell">
@@ -102,10 +113,10 @@
     </section>
   </div>
 
-  <script src="js/app.js?v=20261206"></script>
-  <script src="js/effects.js?v=20261206"></script>
-  <script src="js/chat.js?v=20261206"></script>
-  <script src="js/voice.js?v=20261206"></script>
-  <script src="js/reminders.js?v=20261206"></script>
+  <script src="js/app.js?v=20261206b"></script>
+  <script src="js/effects.js?v=20261206b"></script>
+  <script src="js/chat.js?v=20261206b"></script>
+  <script src="js/voice.js?v=20261206b"></script>
+  <script src="js/reminders.js?v=20261206b"></script>
 </body>
 </html>

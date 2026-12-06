@@ -310,3 +310,53 @@ class TestTimeouts:
         use(stt=SpeechToText(client=FakeClient(errors=[ReadTimeout("timed out")] * 2), sleep=lambda s: None))
         res = api.post("/voice/transcribe", content=b"audio", headers={"Content-Type": "audio/wav"})
         assert res.status_code == 503
+
+# ---------------------------------------------------------------------------
+# Startup greeting ("Ghost online. Welcome back, Alex.")
+# ---------------------------------------------------------------------------
+class TestBootLine:
+
+    @pytest.fixture(autouse=True)
+    def temp_cache(self, tmp_path, monkeypatch):
+        from backend.api import voice as voice_api
+        monkeypatch.setattr(voice_api, "BOOT_CACHE_DIR", tmp_path / "cache")
+
+    def spoken_text(self, tts):
+        return tts.client.models.calls[-1]["contents"][0]["parts"][0]["text"]
+
+    def test_default_greeting(self, api):
+        tts = TextToSpeech(client=FakeClient(audio_response(PCM, "audio/L16;rate=24000")), voice="Puck")
+        use(tts=tts)
+        res = api.get("/voice/boot-line")
+        assert res.status_code == 200
+        assert res.headers["content-type"] == "audio/wav"
+        assert self.spoken_text(tts) == "Ghost online. All systems ready."
+
+    def test_greeting_uses_display_name_and_voice(self, api):
+        tts = TextToSpeech(client=FakeClient(audio_response(PCM, "audio/L16;rate=24000")), voice="Puck")
+        use(tts=tts)
+        api.put("/settings", json={"display_name": "Alex", "voice_name": "Achird"})
+        api.get("/voice/boot-line")
+        assert self.spoken_text(tts) == "Ghost online. Welcome back, Alex."
+        assert tts.client.models.calls[-1]["config"]["speech_config"]["voice_config"]["voice"] == "Achird"
+
+    def test_greeting_is_saved_and_reused(self, api):
+        tts = TextToSpeech(client=FakeClient(audio_response(PCM, "audio/L16;rate=24000")))
+        use(tts=tts)
+        first = api.get("/voice/boot-line").content
+        second = api.get("/voice/boot-line").content
+        assert first == second
+        assert len(tts.client.models.calls) == 1  # Gemini only called the first time
+
+    def test_new_name_makes_a_new_greeting(self, api):
+        tts = TextToSpeech(client=FakeClient(audio_response(PCM, "audio/L16;rate=24000")))
+        use(tts=tts)
+        api.get("/voice/boot-line")
+        api.put("/settings", json={"display_name": "Chris"})
+        api.get("/voice/boot-line")
+        assert len(tts.client.models.calls) == 2
+        assert self.spoken_text(tts) == "Ghost online. Welcome back, Chris."
+
+    def test_gemini_down_returns_503(self, api):
+        use(tts=TextToSpeech(client=FakeClient(errors=[GeminiError(503)] * 10), sleep=lambda s: None))
+        assert api.get("/voice/boot-line").status_code == 503
