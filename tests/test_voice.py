@@ -6,6 +6,12 @@ import struct
 import pytest
 from fastapi.testclient import TestClient
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from backend.db import models  # noqa: F401 (registers the tables)
+from backend.db.database import Base, get_db
 from backend.main import app
 from backend.gemini_retry import GeminiBusyError
 from backend.voice.stt import SpeechToText, get_stt
@@ -145,8 +151,22 @@ class TestTextToSpeech:
 # ---------------------------------------------------------------------------
 @pytest.fixture
 def api():
+    # In-memory database so /voice/speak can read settings without touching ghost.db
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(bind=engine)
+    TestSession = sessionmaker(bind=engine, autoflush=False)
+
+    def override_get_db():
+        db = TestSession()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
     yield TestClient(app)
     app.dependency_overrides.clear()
+    engine.dispose()
 
 
 def use(stt=None, tts=None):
@@ -238,3 +258,21 @@ class TestSpokenName:
         client = FakeClient(audio_response(PCM, "audio/L16;rate=24000"))
         TextToSpeech(client=client).synthesize("I'm G.H.O.S.T. Ready.")
         assert client.models.calls[0]["contents"][0]["parts"][0]["text"] == "I'm Ghost. Ready."
+
+    def test_speak_uses_voice_from_settings(self, api):
+        tts = TextToSpeech(client=FakeClient(audio_response(PCM, "audio/L16;rate=24000")), voice="Puck")
+        use(tts=tts)
+        assert api.put("/settings", json={"voice_name": "Achird"}).status_code == 200
+        api.post("/voice/speak", json={"text": "Hello"})
+        sent = tts.client.models.calls[0]["config"]["speech_config"]["voice_config"]["voice"]
+        assert sent == "Achird"
+
+    def test_speak_preview_voice_overrides_settings(self, api):
+        tts = TextToSpeech(client=FakeClient(audio_response(PCM, "audio/L16;rate=24000")), voice="Puck")
+        use(tts=tts)
+        api.post("/voice/speak", json={"text": "Hello", "voice": "Zephyr"})
+        assert tts.client.models.calls[0]["config"]["speech_config"]["voice_config"]["voice"] == "Zephyr"
+
+    def test_speak_unknown_voice_returns_400(self, api):
+        use(tts=TextToSpeech(client=FakeClient()))
+        assert api.post("/voice/speak", json={"text": "Hi", "voice": "NotAVoice"}).status_code == 400

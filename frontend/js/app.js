@@ -17,7 +17,9 @@ async function api(path, options = {}) {
   }
 
   if (!res.ok) {
-    const message = (data && data.detail) || `Request failed (${res.status})`;
+    let message = (data && data.detail) || `Request failed (${res.status})`;
+    // Validation errors come back as a list; show the first one's message
+    if (Array.isArray(message)) message = (message[0] && message[0].msg || "Invalid request").replace(/^Value error, /, "");
     const error = new Error(typeof message === "string" ? message : "Invalid request");
     error.status = res.status;
     throw error;
@@ -37,3 +39,34 @@ const storage = {
     try { localStorage.removeItem(key); } catch { /* ignore */ }
   },
 };
+
+// ---------------------------------------------------------------------------
+// User settings (from the settings page), shared by every page.
+// Cached so pages can use them instantly, then refreshed from the server.
+// ---------------------------------------------------------------------------
+const SETTINGS_KEY = "ghost_settings";
+
+function readCachedSettings() {
+  try { return JSON.parse(storage.get(SETTINGS_KEY)) || {}; } catch { return {}; }
+}
+
+let ghostSettings = readCachedSettings();
+
+function saveSettingsCache(settings) {
+  ghostSettings = settings;
+  storage.set(SETTINGS_KEY, JSON.stringify(settings));
+  document.dispatchEvent(new CustomEvent("ghost:settings", { detail: settings }));
+}
+
+api("/settings").then(saveSettingsCache).catch(() => { /* server offline: keep the cache */ });
+
+// "You" unless the user set a display name
+function userLabel() {
+  const name = (ghostSettings.display_name || "").trim();
+  return name && name.toLowerCase() !== "user" ? name : "You";
+}
+
+function speakingRate() {
+  const rate = Number(ghostSettings.speaking_rate);
+  return rate >= 0.5 && rate <= 2 ? rate : 1;
+}

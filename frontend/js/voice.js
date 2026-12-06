@@ -268,35 +268,48 @@
       if (!res.ok) throw new Error("voice service unavailable");
       if (mode !== "speaking") return; // user cancelled while it was loading
 
-      const ctx = getAudioContext();
-      const audio = await ctx.decodeAudioData(await res.arrayBuffer());
+      const blob = await res.blob();
       if (mode !== "speaking") return;
-      playBuffer(ctx, audio);
+      playAudio(getAudioContext(), blob);
     } catch {
       if (mode === "speaking") speakWithBrowser(text);
     }
   }
 
-  function playBuffer(ctx, audioBuffer) {
-    const source = ctx.createBufferSource();
-    source.buffer = audioBuffer;
+  // Plays G.H.O.S.T.'s voice through the effects chain. An <audio> element is used so the
+  // speaking speed from settings can change without changing the pitch.
+  function playAudio(ctx, blob) {
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audio.preservesPitch = true;
+    audio.webkitPreservesPitch = true;
+    audio.defaultPlaybackRate = speakingRate();
+    audio.playbackRate = speakingRate();
 
+    const source = ctx.createMediaElementSource(audio);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
     const output = VOICE_EFFECTS ? buildVoiceEffects(ctx, source) : source;
     output.connect(analyser);
     analyser.connect(ctx.destination);
 
-    playback = { source, stop: () => { try { source.stop(); } catch { /* already stopped */ } } };
-    source.onended = () => {
-      if (playback && playback.source === source) {
-        playback = null;
-        stopWatchingLevel();
-        if (mode === "speaking") setMode("idle");
-      }
-    };
-    source.start();
-    watchLevel(analyser);
+    let finished = false;
+    function cleanup() {
+      if (finished) return;
+      finished = true;
+      if (output.stopEffects) output.stopEffects();
+      source.disconnect();
+      analyser.disconnect();
+      URL.revokeObjectURL(url);
+      stopWatchingLevel();
+      if (playback && playback.audio === audio) playback = null;
+      if (mode === "speaking") setMode("idle");
+    }
+
+    playback = { audio, stop: () => { audio.pause(); cleanup(); } };
+    audio.onended = cleanup;
+    audio.onerror = cleanup;
+    audio.play().then(() => watchLevel(analyser)).catch(cleanup);
   }
 
   // Subtle companion-bot character: clean voice + slight shimmer + tiny room echo.
@@ -347,7 +360,7 @@
     echo.connect(echoMix);
     echoMix.connect(out);
 
-    input.addEventListener?.("ended", () => { try { lfo.stop(); } catch { /* ignore */ } });
+    out.stopEffects = () => { try { lfo.stop(); } catch { /* already stopped */ } };
     return out;
   }
 
@@ -364,6 +377,7 @@
       voices[0];
     const utterance = new SpeechSynthesisUtterance(text);
     if (voice) utterance.voice = voice;
+    utterance.rate = speakingRate();
     utterance.onend = () => { if (mode === "speaking") setMode("idle"); };
     utterance.onerror = () => { if (mode === "speaking") setMode("idle"); };
     playback = { stop: () => synth.cancel() };

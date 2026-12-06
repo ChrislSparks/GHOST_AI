@@ -34,7 +34,7 @@ function addBubble(role, text, { error = false, time = new Date(), decode = fals
   // Small header like "G.H.O.S.T.  10:42 AM"
   const label = document.createElement("span");
   label.className = "label";
-  label.append(error ? "Signal lost" : role === "user" ? "You" : "G.H.O.S.T.");
+  label.append(error ? "Signal lost" : role === "user" ? userLabel() : "G.H.O.S.T.");
   const stamp = document.createElement("time");
   stamp.textContent = formatTime(time);
   label.appendChild(stamp);
@@ -199,3 +199,10 @@ newChatBtn.addEventListener("click", startNewChat);
 
 loadHistory();
 input.focus();
+
+// When fresh settings arrive (e.g. display name changed), relabel your messages
+document.addEventListener("ghost:settings", () => {
+  chatLog.querySelectorAll(".bubble.user .label").forEach((label) => {
+    if (label.firstChild && label.firstChild.nodeType === Node.TEXT_NODE) label.firstChild.textContent = userLabel();
+  });
+});

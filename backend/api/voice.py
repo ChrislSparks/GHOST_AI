@@ -7,6 +7,11 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from backend.core.personality import VOICES
+from backend.db.crud import DatabaseService
+from backend.db.database import get_db
 
 from backend.gemini_retry import GeminiBusyError
 from backend.voice.stt import SpeechToText, get_stt
@@ -23,6 +28,7 @@ class TranscribeOut(BaseModel):
 
 class SpeakIn(BaseModel):
     text: str
+    voice: str | None = None  # leave empty to use the voice chosen on the settings page
 
 
 def gemini_error(e: Exception) -> HTTPException:
@@ -54,9 +60,13 @@ async def transcribe(request: Request, stt: SpeechToText = Depends(get_stt)):
 
 
 @router.post("/speak")
-def speak(body: SpeakIn, tts: TextToSpeech = Depends(get_tts)):
+def speak(body: SpeakIn, tts: TextToSpeech = Depends(get_tts), db: Session = Depends(get_db)):
+    voice = body.voice or DatabaseService(db).get_settings().voice_name
+    if voice and voice not in VOICES:
+        raise HTTPException(status_code=400, detail=f"Unknown voice: {voice}")
+
     try:
-        audio = tts.synthesize(body.text)
+        audio = tts.synthesize(body.text, voice)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:

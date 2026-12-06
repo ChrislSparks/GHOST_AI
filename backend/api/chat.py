@@ -11,6 +11,7 @@ from backend.db.crud import DatabaseService
 from backend.db.database import get_db
 from backend.llm import GeminiBusyError, GhostLLM, get_llm
 from backend.commands.reminders import parse_reminder
+from backend.core.personality import build_instructions
 
 router = APIRouter(tags=["chat"])
 
@@ -106,7 +107,9 @@ def chat(body: ChatIn, db: Session = Depends(get_db), llm: GhostLLM = Depends(ge
         )
 
     try:
-        reply = llm.ask(body.message, history)
+        # Apply the user's settings (name, personality, reply length) to this reply
+        instructions = build_instructions(service.get_settings())
+        reply = llm.ask(body.message, history, instructions)
     except (ValueError, TypeError) as e:
         raise HTTPException(status_code=400, detail=str(e))
     except GeminiBusyError:

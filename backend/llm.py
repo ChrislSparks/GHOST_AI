@@ -19,6 +19,13 @@ MAX_MESSAGE_LENGTH = 2000
 FALLBACK_REPLY = "Sorry, I didn't catch that. Please try again."
 
 
+def system_prompt(instructions: str | None = None) -> str:
+    """The base personality plus any extra instructions from the user's settings."""
+    if instructions and instructions.strip():
+        return f"{SYSTEM_PROMPT}\n\n{instructions.strip()}"
+    return SYSTEM_PROMPT
+
+
 class GhostLLM:
     def __init__(self, client=None, model: str = GEMINI_MODEL,
                  max_length: int = MAX_MESSAGE_LENGTH,
@@ -34,7 +41,8 @@ class GhostLLM:
         self.sleep = sleep  # tests pass a fake so they don't actually wait
         self.fallback_model = fallback_model  # backup model if the main one is overloaded
 
-    def ask(self, message: str, history: list[dict] | None = None) -> str:
+    def ask(self, message: str, history: list[dict] | None = None,
+            instructions: str | None = None) -> str:
         """Validate the user's message, send it to Gemini, and return a clean reply.
 
         history: earlier messages in this conversation, oldest first, as
@@ -54,17 +62,17 @@ class GhostLLM:
             )
 
         contents = self.build_contents(message.strip(), history)
-        response = self.generate_with_retry(contents)
+        response = self.generate_with_retry(contents, instructions)
         return self.clean_reply(response.text)
 
-    def generate_with_retry(self, contents):
+    def generate_with_retry(self, contents, instructions: str | None = None):
         """Call Gemini, retrying if it's overloaded and switching to the backup model if needed."""
 
         return call_with_retry(
             lambda model: self.client.models.generate_content(
                 model=model,
                 contents=contents,
-                config={"system_instruction": SYSTEM_PROMPT},
+                config={"system_instruction": system_prompt(instructions)},
             ),
             models=[self.model, self.fallback_model],
             max_retries=self.max_retries,

@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
-from backend.db.models import Conversation, Message, Reminder
+from backend.db.models import Conversation, Message, Reminder, UserSettings
 VALID_RECURRENCES = {"once", "daily", "weekly", "monthly"}
 
 # Retrieve the current UTC time without timezone information
@@ -90,6 +90,27 @@ class DatabaseService:
         self.db.commit()
         self.db.refresh(conversation)
         return conversation
+
+    # Returns the user's settings, creating the default row the first time
+    def get_settings(self) -> UserSettings:
+        settings = self.db.scalars(select(UserSettings).order_by(UserSettings.id)).first()
+        if settings is None:
+            settings = UserSettings()
+            self.db.add(settings)
+            self.db.commit()
+            self.db.refresh(settings)
+        return settings
+
+    # Updates only the given settings fields (validation happens in the API layer)
+    def update_settings(self, **changes) -> UserSettings:
+        settings = self.get_settings()
+        for field, value in changes.items():
+            if not hasattr(settings, field):
+                raise ValueError(f"Unknown setting: {field}")
+            setattr(settings, field, value)
+        self.db.commit()
+        self.db.refresh(settings)
+        return settings
 
     # Deletes a conversation and all of its messages; returns False if it didn't exist
     def delete_conversation(self, conversation_id: int) -> bool:

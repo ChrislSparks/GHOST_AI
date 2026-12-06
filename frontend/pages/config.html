@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>G.H.O.S.T. – Settings</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+  <canvas id="particles" class="particles" aria-hidden="true"></canvas>
+  <div class="backdrop" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <div class="shell">
+    <!-- ================= Side panel ================= -->
+    <aside class="side">
+      <div class="core-wrap">
+        <svg class="core" id="status-eye" data-state="online" viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <radialGradient id="coreFill" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="35%" style="stop-color: var(--glow-1)" />
+              <stop offset="100%" style="stop-color: var(--glow-1); stop-opacity: 0" />
+            </radialGradient>
+          </defs>
+          <line class="cross" x1="100" y1="2" x2="100" y2="38" />
+          <line class="cross" x1="100" y1="162" x2="100" y2="198" />
+          <line class="cross" x1="2" y1="100" x2="38" y2="100" />
+          <line class="cross" x1="162" y1="100" x2="198" y2="100" />
+          <circle class="r ticks" cx="100" cy="100" r="90" />
+          <circle class="r arcs"  cx="100" cy="100" r="78" />
+          <circle class="r thin"  cx="100" cy="100" r="66" />
+          <circle class="r seg"   cx="100" cy="100" r="54" />
+          <g class="orbit"><circle class="orbit-dot" cx="100" cy="22" r="3.5" /></g>
+          <g class="orbit orbit-2"><circle class="orbit-dot" cx="100" cy="34" r="2.2" /></g>
+          <circle class="r inner" cx="100" cy="100" r="38" />
+          <circle class="halo" cx="100" cy="100" r="34" fill="url(#coreFill)" />
+          <circle class="pupil" cx="100" cy="100" r="11" />
+        </svg>
+      </div>
+
+      <h1 class="title" data-text="G.H.O.S.T.">G.H.O.S.T.</h1>
+      <p class="subtitle">AI voice assistant</p>
+
+      <div class="status-pill"><span class="status-dot"></span><span id="status-text">Config</span></div>
+
+      <nav class="nav" aria-label="Pages">
+        <a href="/">Chat</a>
+        <a href="/pages/log.html">Log</a>
+        <a href="/pages/config.html" class="active" aria-current="page">Settings</a>
+      </nav>
+
+      <dl class="readouts">
+        <div><dt>Voice</dt><dd id="ro-voice">--</dd></div>
+        <div><dt>Speed</dt><dd id="ro-speed">--</dd></div>
+        <div><dt>Style</dt><dd id="ro-style">--</dd></div>
+        <div><dt>Length</dt><dd id="ro-length">--</dd></div>
+      </dl>
+
+      <a class="btn-secondary" href="/">Back to chat</a>
+    </aside>
+
+    <!-- ================= Settings console ================= -->
+    <section class="console" id="console">
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+
+      <header class="console-bar">
+        <span>// System configuration</span>
+        <span class="bar-right save-state" id="save-state">Loading</span>
+      </header>
+
+      <form class="settings" id="settings-form" autocomplete="off" novalidate>
+        <!-- Identity -->
+        <fieldset class="set-section">
+          <legend><span class="set-num">01</span> Identity</legend>
+          <p class="set-help">What G.H.O.S.T. calls you. It also labels your messages in the chat.</p>
+          <div class="input-frame field-frame">
+            <span class="prompt">&gt;</span>
+            <input id="display-name" name="display_name" type="text" maxlength="100" placeholder="Your name" aria-label="Display name">
+          </div>
+        </fieldset>
+
+        <!-- Voice -->
+        <fieldset class="set-section">
+          <legend><span class="set-num">02</span> Voice</legend>
+          <p class="set-help">Pick G.H.O.S.T.'s voice. Press play to hear a sample.</p>
+          <div class="voice-grid" id="voice-grid" role="radiogroup" aria-label="Voice"></div>
+
+          <div class="slider-row">
+            <label for="speaking-rate">Speaking speed</label>
+            <input id="speaking-rate" name="speaking_rate" type="range" min="0.75" max="1.5" step="0.05" value="1">
+            <output id="rate-out" for="speaking-rate">1.00×</output>
+          </div>
+        </fieldset>
+
+        <!-- Personality -->
+        <fieldset class="set-section">
+          <legend><span class="set-num">03</span> Personality</legend>
+          <p class="set-help">How G.H.O.S.T. talks to you.</p>
+          <div class="choice-grid" id="style-grid" role="radiogroup" aria-label="Personality"></div>
+        </fieldset>
+
+        <!-- Length -->
+        <fieldset class="set-section">
+          <legend><span class="set-num">04</span> Reply length</legend>
+          <div class="segmented" id="length-grid" role="radiogroup" aria-label="Reply length"></div>
+          <p class="set-help" id="length-help"></p>
+        </fieldset>
+
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+      </form>
+
+      <footer class="settings-bar">
+        <button class="btn-ghost" id="reset-btn" type="button">Reset to defaults</button>
+        <button class="btn-primary" id="save-btn" type="submit" form="settings-form" disabled><span>Save changes</span></button>
+      </footer>
+    </section>
+  </div>
+
+  <script src="../js/app.js"></script>
+  <script src="../js/effects.js"></script>
+  <script src="../js/settings.js"></script>
+</body>
+</html>

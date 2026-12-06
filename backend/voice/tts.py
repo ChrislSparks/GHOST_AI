@@ -29,7 +29,7 @@ class TextToSpeech:
         self.max_retries = max_retries
         self.sleep = sleep
 
-    def synthesize(self, text: str) -> bytes:
+    def synthesize(self, text: str, voice: str | None = None) -> bytes:
         """Return WAV audio of G.H.O.S.T. saying the text."""
 
         if not isinstance(text, str) or not text.strip():
@@ -38,7 +38,7 @@ class TextToSpeech:
         text = for_speech(text.strip())[:MAX_SPEECH_LENGTH]
 
         response = call_with_retry(
-            lambda model: self._generate(model, text),
+            lambda model: self._generate(model, text, voice or self.voice),
             models=[self.model, self.fallback_model],
             max_retries=self.max_retries,
             sleep=self.sleep,
@@ -50,18 +50,18 @@ class TextToSpeech:
             data = base64.b64decode(data)
         return to_wav(data, part.mime_type or "")
 
-    def _generate(self, model: str, text: str):
+    def _generate(self, model: str, text: str, voice: str):
         try:
-            return self._generate_new_schema(model, text)
+            return self._generate_new_schema(model, text, voice)
         except Exception as e:
             # Older SDKs reject the new format locally (TypeError/ValueError) and older
             # TTS models reject it with a 400. Either way, retry with the older format.
             if not isinstance(e, (TypeError, ValueError)) and getattr(e, "code", None) != 400:
                 raise
-            return self._generate_old_schema(model, text)
+            return self._generate_old_schema(model, text, voice)
 
     # Gemini 3.8 TTS format: voice in voice_config.voice, style as speech_metadata
-    def _generate_new_schema(self, model: str, text: str):
+    def _generate_new_schema(self, model: str, text: str, voice: str):
         return self.client.models.generate_content(
             model=model,
             contents=[{
@@ -70,19 +70,19 @@ class TextToSpeech:
             }],
             config={
                 "response_modalities": ["AUDIO"],
-                "speech_config": {"voice_config": {"voice": self.voice}},
+                "speech_config": {"voice_config": {"voice": voice}},
             },
         )
 
     # Gemini 2.5 / 3.1 TTS format: prebuilt_voice_config, style written into the prompt
-    def _generate_old_schema(self, model: str, text: str):
+    def _generate_old_schema(self, model: str, text: str, voice: str):
         return self.client.models.generate_content(
             model=model,
             contents=f"Say this in a {VOICE_STYLE} voice: {text}",
             config={
                 "response_modalities": ["AUDIO"],
                 "speech_config": {
-                    "voice_config": {"prebuilt_voice_config": {"voice_name": self.voice}}
+                    "voice_config": {"prebuilt_voice_config": {"voice_name": voice}}
                 },
             },
         )
