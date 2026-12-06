@@ -227,3 +227,15 @@ class TestConversationLog:
         res = client.get("/pages/log.html")
         assert res.status_code == 200
         assert "log.js" in res.text
+
+
+class TestCaching:
+
+    @pytest.mark.parametrize("path", ["/", "/js/app.js", "/js/voice.js", "/css/styles.css", "/pages/log.html"])
+    def test_frontend_files_are_always_revalidated(self, client, path):
+        res = client.get(path)
+        assert res.status_code == 200
+        assert res.headers["cache-control"] == "no-cache"
+
+    def test_api_responses_are_not_affected(self, client):
+        assert "cache-control" not in client.get("/health").headers

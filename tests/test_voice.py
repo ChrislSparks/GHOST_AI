@@ -276,3 +276,37 @@ class TestSpokenName:
     def test_speak_unknown_voice_returns_400(self, api):
         use(tts=TextToSpeech(client=FakeClient()))
         assert api.post("/voice/speak", json={"text": "Hi", "voice": "NotAVoice"}).status_code == 400
+
+# ---------------------------------------------------------------------------
+# Timeouts: a slow model is skipped instead of waited on
+# ---------------------------------------------------------------------------
+class ReadTimeout(Exception):
+    """Stands in for the HTTP library's timeout error."""
+
+
+class TestTimeouts:
+
+    def test_timeout_switches_to_backup_without_retrying(self):
+        client = FakeClient(Obj(text="hi"), errors=[ReadTimeout("timed out")])
+        waits = []
+        stt = SpeechToText(client=client, model="lite", fallback_model="flash", sleep=waits.append)
+        assert stt.transcribe(b"abc") == "hi"
+        assert [c["model"] for c in client.models.calls] == ["lite", "flash"]
+        assert waits == []  # no waiting between a timeout and the backup
+
+    def test_timeout_everywhere_raises_busy_error(self):
+        client = FakeClient(errors=[ReadTimeout("timed out"), ReadTimeout("timed out")])
+        stt = SpeechToText(client=client, model="lite", fallback_model="flash", sleep=lambda s: None)
+        with pytest.raises(GeminiBusyError, match="too long"):
+            stt.transcribe(b"abc")
+
+    def test_builtin_timeout_error_is_recognized(self):
+        from backend.gemini_retry import is_timeout
+        assert is_timeout(TimeoutError())
+        assert is_timeout(ReadTimeout("x"))
+        assert not is_timeout(ValueError("bad request"))
+
+    def test_transcribe_timeout_returns_503(self, api):
+        use(stt=SpeechToText(client=FakeClient(errors=[ReadTimeout("timed out")] * 2), sleep=lambda s: None))
+        res = api.post("/voice/transcribe", content=b"audio", headers={"Content-Type": "audio/wav"})
+        assert res.status_code == 503

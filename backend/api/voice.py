@@ -14,6 +14,7 @@ from backend.db.crud import DatabaseService
 from backend.db.database import get_db
 
 from backend.gemini_retry import GeminiBusyError
+from backend.timing import timed
 from backend.voice.stt import SpeechToText, get_stt
 from backend.voice.tts import TextToSpeech, get_tts
 
@@ -47,7 +48,8 @@ async def transcribe(request: Request, stt: SpeechToText = Depends(get_stt)):
 
     try:
         # Run the slow Gemini call in a worker thread so the server stays responsive
-        text = await run_in_threadpool(stt.transcribe, audio, mime_type)
+        with timed("transcribe (Gemini)", audio_kb=len(audio) // 1024):
+            text = await run_in_threadpool(stt.transcribe, audio, mime_type)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -66,7 +68,8 @@ def speak(body: SpeakIn, tts: TextToSpeech = Depends(get_tts), db: Session = Dep
         raise HTTPException(status_code=400, detail=f"Unknown voice: {voice}")
 
     try:
-        audio = tts.synthesize(body.text, voice)
+        with timed("speech (Gemini)", chars=len(body.text)):
+            audio = tts.synthesize(body.text, voice)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:

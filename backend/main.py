@@ -13,6 +13,16 @@ from backend.scheduler import reminder_loop
 logging.basicConfig(level=logging.INFO)
 
 
+class HidePolling(logging.Filter):
+    """Hide the reminder check that runs every few seconds, so it doesn't flood the terminal."""
+
+    def filter(self, record):
+        return "/reminders/alerts" not in record.getMessage()
+
+
+logging.getLogger("uvicorn.access").addFilter(HidePolling())
+
+
 # Initialize the database if it does not exist yet
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -27,6 +37,17 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="G.H.O.S.T.", lifespan=lifespan)
+
+
+# Make the browser check for updated HTML/CSS/JS on every load (a quick "304 Not Modified"
+# when nothing changed). Without this, browsers can keep running old copies of the JS files
+# after someone pulls new code, which breaks the page in confusing ways.
+@app.middleware("http")
+async def always_revalidate_frontend(request, call_next):
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.endswith((".html", ".js", ".css")):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 app.include_router(chat.router)
 app.include_router(history.router)

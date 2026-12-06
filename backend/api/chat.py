@@ -12,6 +12,7 @@ from backend.db.database import get_db
 from backend.llm import GeminiBusyError, GhostLLM, get_llm
 from backend.commands.reminders import parse_reminder
 from backend.core.personality import build_instructions
+from backend.timing import timed
 
 router = APIRouter(tags=["chat"])
 
@@ -62,9 +63,9 @@ def chat(body: ChatIn, db: Session = Depends(get_db), llm: GhostLLM = Depends(ge
                 )
                 local_remind_at = reminder.remind_at + timedelta(minutes=body.timezone_offset_minutes)
 
-                scheduled_time = local_remind_at.strftime(
-                    "%B %-d at %-I:%M %p UTC"
-                )
+                date_part = local_remind_at.strftime("%B %d").replace(" 0", " ")
+                time_part = local_remind_at.strftime("%I:%M %p").lstrip("0")
+                scheduled_time = f"{date_part} at {time_part}"
 
                 if reminder.recurrence == "once":
                     repeat_text = "one time"
@@ -109,7 +110,8 @@ def chat(body: ChatIn, db: Session = Depends(get_db), llm: GhostLLM = Depends(ge
     try:
         # Apply the user's settings (name, personality, reply length) to this reply
         instructions = build_instructions(service.get_settings())
-        reply = llm.ask(body.message, history, instructions)
+        with timed("chat reply (Gemini)", history=len(history)):
+            reply = llm.ask(body.message, history, instructions)
     except (ValueError, TypeError) as e:
         raise HTTPException(status_code=400, detail=str(e))
     except GeminiBusyError:

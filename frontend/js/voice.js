@@ -15,6 +15,7 @@
   const SILENCE_MS = 1300;        // stop recording after this much silence once you've spoken
   const NO_SPEECH_MS = 7000;      // give up if you don't say anything for this long
   const MAX_RECORD_MS = 30000;    // hard limit per message
+  const TRANSCRIBE_TIMEOUT_MS = 35000; // stop waiting on transcription after this (server gives up sooner)
 
   const micBtn = document.getElementById("mic-btn");
 
@@ -185,21 +186,35 @@
     setMode("transcribing");
 
     let text;
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), TRANSCRIBE_TIMEOUT_MS);
     try {
       const res = await fetch("/voice/transcribe", {
         method: "POST",
         headers: { "Content-Type": "audio/wav" },
         body: wav,
+        signal: timeout.signal,
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || "Couldn't understand the audio.");
       text = data.text;
     } catch (err) {
-      return voiceError(err.message);
+      return voiceError(err.name === "AbortError"
+        ? "Transcription took too long. Gemini may be busy, try again."
+        : err.message);
+    } finally {
+      clearTimeout(timer);
     }
 
     setMode("sending");
-    const reply = await sendMessage(text, "voice");
+    let reply;
+    try {
+      reply = await sendMessage(text, "voice");
+    } catch (err) {
+      // Never leave the page stuck: show what went wrong instead
+      console.error(err);
+      return voiceError("Something went wrong sending your message. Try refreshing the page.");
+    }
     if (reply) speak(reply);
     else setMode("idle");
   }
@@ -256,60 +271,110 @@
     });
   }
 
+  // Long replies are split into the first sentence + the rest. Both are requested at
+  // once, and the first part starts playing as soon as it's ready, so G.H.O.S.T. starts
+  // talking much sooner. Only 2 requests per reply, to stay within free-tier limits.
+  function splitForSpeech(text) {
+    const MIN_FIRST = 60; // long enough that the rest is usually ready by the time it finishes
+    if (text.length < 140) return [text];
+
+    // Take whole sentences until the first part is long enough
+    const sentences = text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [text];
+    let first = "";
+    for (const sentence of sentences) {
+      if (first.length >= MIN_FIRST) break;
+      first += sentence;
+    }
+
+    // One long sentence: split at a comma or semicolon instead
+    if (first.length > text.length * 0.6) {
+      const comma = text.slice(MIN_FIRST).search(/[,;:]\s/);
+      if (comma === -1 || MIN_FIRST + comma > text.length * 0.6) return [text];
+      first = text.slice(0, MIN_FIRST + comma + 1);
+    }
+
+    const rest = text.slice(first.length).trim();
+    return rest ? [first.trim(), rest] : [text];
+  }
+
+  async function fetchSpeech(text) {
+    const res = await fetch("/voice/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok) throw new Error("voice service unavailable");
+    return res.blob();
+  }
+
+  let speakSession = 0;
+  const stillSpeaking = (session) => mode === "speaking" && session === speakSession;
+
   async function speak(text) {
     text = forSpeech(text);
     setMode("speaking");
-    try {
-      const res = await fetch("/voice/speak", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      if (!res.ok) throw new Error("voice service unavailable");
-      if (mode !== "speaking") return; // user cancelled while it was loading
+    const session = ++speakSession;
 
-      const blob = await res.blob();
-      if (mode !== "speaking") return;
-      playAudio(getAudioContext(), blob);
-    } catch {
-      if (mode === "speaking") speakWithBrowser(text);
+    const parts = splitForSpeech(text);
+    const requests = parts.map(fetchSpeech); // start every part right away
+    requests.forEach((r) => r.catch(() => {})); // avoid "unhandled rejection" noise if we stop early
+
+    for (let i = 0; i < parts.length; i++) {
+      let blob;
+      try {
+        blob = await requests[i];
+      } catch {
+        // Gemini voice failed: say the rest with the browser's voice instead
+        if (stillSpeaking(session)) speakWithBrowser(parts.slice(i).join(" "));
+        return;
+      }
+      if (!stillSpeaking(session)) return; // user cancelled
+      const finished = await playAudio(getAudioContext(), blob);
+      if (!finished) {
+        if (stillSpeaking(session)) setMode("idle");
+        return;
+      }
     }
+    if (stillSpeaking(session)) setMode("idle");
   }
 
-  // Plays G.H.O.S.T.'s voice through the effects chain. An <audio> element is used so the
-  // speaking speed from settings can change without changing the pitch.
+  // Plays one piece of G.H.O.S.T.'s voice through the effects chain. Resolves true when it
+  // finishes, false if it was stopped or failed. An <audio> element is used so the speaking
+  // speed from settings can change without changing the pitch.
   function playAudio(ctx, blob) {
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    audio.preservesPitch = true;
-    audio.webkitPreservesPitch = true;
-    audio.defaultPlaybackRate = speakingRate();
-    audio.playbackRate = speakingRate();
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.preservesPitch = true;
+      audio.webkitPreservesPitch = true;
+      audio.defaultPlaybackRate = speakingRate();
+      audio.playbackRate = speakingRate();
 
-    const source = ctx.createMediaElementSource(audio);
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 1024;
-    const output = VOICE_EFFECTS ? buildVoiceEffects(ctx, source) : source;
-    output.connect(analyser);
-    analyser.connect(ctx.destination);
+      const source = ctx.createMediaElementSource(audio);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      const output = VOICE_EFFECTS ? buildVoiceEffects(ctx, source) : source;
+      output.connect(analyser);
+      analyser.connect(ctx.destination);
 
-    let finished = false;
-    function cleanup() {
-      if (finished) return;
-      finished = true;
-      if (output.stopEffects) output.stopEffects();
-      source.disconnect();
-      analyser.disconnect();
-      URL.revokeObjectURL(url);
-      stopWatchingLevel();
-      if (playback && playback.audio === audio) playback = null;
-      if (mode === "speaking") setMode("idle");
-    }
+      let done = false;
+      function finish(completed) {
+        if (done) return;
+        done = true;
+        if (output.stopEffects) output.stopEffects();
+        source.disconnect();
+        analyser.disconnect();
+        URL.revokeObjectURL(url);
+        stopWatchingLevel();
+        if (playback && playback.audio === audio) playback = null;
+        resolve(completed);
+      }
 
-    playback = { audio, stop: () => { audio.pause(); cleanup(); } };
-    audio.onended = cleanup;
-    audio.onerror = cleanup;
-    audio.play().then(() => watchLevel(analyser)).catch(cleanup);
+      playback = { audio, stop: () => { audio.pause(); finish(false); } };
+      audio.onended = () => finish(true);
+      audio.onerror = () => finish(false);
+      audio.play().then(() => watchLevel(analyser)).catch(() => finish(false));
+    });
   }
 
   // Subtle companion-bot character: clean voice + slight shimmer + tiny room echo.

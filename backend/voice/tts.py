@@ -7,7 +7,7 @@ import re
 import struct
 import time
 
-from backend.config import GEMINI_API_KEY, GEMINI_TTS_FALLBACK_MODEL, GEMINI_TTS_MODEL, GHOST_VOICE
+from backend.config import GEMINI_API_KEY, GEMINI_TIMEOUT_SECONDS, GEMINI_TTS_FALLBACK_MODEL, GEMINI_TTS_MODEL, GHOST_VOICE
 from backend.gemini_retry import MAX_RETRIES, call_with_retry
 
 MAX_SPEECH_LENGTH = 1500
@@ -21,7 +21,10 @@ class TextToSpeech:
                  fallback_model: str | None = None, max_retries: int = MAX_RETRIES, sleep=time.sleep):
         if client is None:
             from google import genai
-            client = genai.Client(api_key=GEMINI_API_KEY)
+            client = genai.Client(
+                api_key=GEMINI_API_KEY,
+                http_options={"timeout": int(GEMINI_TIMEOUT_SECONDS["speech"] * 1000)},  # milliseconds
+            )
         self.client = client
         self.model = model
         self.voice = voice

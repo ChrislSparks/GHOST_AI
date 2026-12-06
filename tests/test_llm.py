@@ -216,3 +216,67 @@ class TestBackupModel:
         with pytest.raises(FakeGeminiError):
             llm.ask("Hello")
         assert client.models.models_used == ["main"]
+
+
+# ---------------------------------------------------------------------------
+# Faster replies: less "thinking"
+# ---------------------------------------------------------------------------
+
+class ConfigRecordingModels:
+    def __init__(self, errors=None):
+        self.errors = list(errors or [])
+        self.configs = []
+
+    def generate_content(self, model, contents, config):
+        self.configs.append(config)
+        if self.errors:
+            raise self.errors.pop(0)
+        return FakeResponse("Quick reply.")
+
+
+class ConfigRecordingClient:
+    def __init__(self, errors=None):
+        self.models = ConfigRecordingModels(errors)
+
+
+class TestThinkingLevel:
+
+    def test_sends_thinking_level(self):
+        client = ConfigRecordingClient()
+        GhostLLM(client=client, model="m", thinking_level="low").ask("Hi")
+        assert client.models.configs[0]["thinking_config"] == {"thinking_level": "low"}
+
+    def test_no_thinking_setting_by_default(self):
+        client = ConfigRecordingClient()
+        GhostLLM(client=client, model="m").ask("Hi")
+        assert "thinking_config" not in client.models.configs[0]
+
+    def test_unsupported_thinking_falls_back_to_plain_request(self):
+        client = ConfigRecordingClient(errors=[FakeGeminiError(400)])
+        client.models.errors[0].args = ("400 thinking_level is not supported for this model",)
+        assert GhostLLM(client=client, model="m", thinking_level="low").ask("Hi") == "Quick reply."
+        assert "thinking_config" not in client.models.configs[1]
+
+    def test_other_bad_requests_are_not_retried(self):
+        client = ConfigRecordingClient(errors=[FakeGeminiError(400)])
+        with pytest.raises(FakeGeminiError):
+            GhostLLM(client=client, model="m", thinking_level="low").ask("Hi")
+        assert len(client.models.configs) == 1
+
+
+class TestGatewayTimeout:
+
+    def test_504_switches_to_backup_without_waiting(self):
+        client = FlakyClient([FakeGeminiError(504)])
+        client.models = ModelTrackingModels([FakeGeminiError(504)])
+        waits = []
+        llm = GhostLLM(client=client, model="main", fallback_model="backup", sleep=waits.append)
+        assert llm.ask("Hello") == "Back online."
+        assert client.models.models_used == ["main", "backup"]
+        assert waits == []
+
+    def test_504_with_no_backup_raises_busy(self):
+        llm, client, waits = make_flaky_llm([FakeGeminiError(504)])
+        with pytest.raises(GeminiBusyError):
+            llm.ask("Hello")
+        assert client.models.calls == 1

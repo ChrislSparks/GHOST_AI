@@ -5,7 +5,7 @@ import logging
 import re
 import time
 
-from backend.config import GEMINI_API_KEY, GEMINI_FALLBACK_MODEL, GEMINI_MODEL
+from backend.config import GEMINI_API_KEY, GEMINI_TIMEOUT_SECONDS, GEMINI_FALLBACK_MODEL, GEMINI_MODEL, GEMINI_THINKING_LEVEL
 from backend.gemini_retry import MAX_RETRIES, GeminiBusyError, call_with_retry  # noqa: F401 (GeminiBusyError is used by api/chat.py)
 
 logger = logging.getLogger(__name__)
@@ -30,16 +30,20 @@ class GhostLLM:
     def __init__(self, client=None, model: str = GEMINI_MODEL,
                  max_length: int = MAX_MESSAGE_LENGTH,
                  max_retries: int = MAX_RETRIES, sleep=time.sleep,
-                 fallback_model: str | None = None):
+                 fallback_model: str | None = None, thinking_level: str | None = None):
         if client is None:
             from google import genai
-            client = genai.Client(api_key=GEMINI_API_KEY)
+            client = genai.Client(
+                api_key=GEMINI_API_KEY,
+                http_options={"timeout": int(GEMINI_TIMEOUT_SECONDS["chat"] * 1000)},  # milliseconds
+            )
         self.client = client
         self.model = model
         self.max_length = max_length
         self.max_retries = max_retries
         self.sleep = sleep  # tests pass a fake so they don't actually wait
         self.fallback_model = fallback_model  # backup model if the main one is overloaded
+        self.thinking_level = thinking_level  # "minimal" / "low" = faster replies, None = model default
 
     def ask(self, message: str, history: list[dict] | None = None,
             instructions: str | None = None) -> str:
@@ -69,15 +73,31 @@ class GhostLLM:
         """Call Gemini, retrying if it's overloaded and switching to the backup model if needed."""
 
         return call_with_retry(
-            lambda model: self.client.models.generate_content(
-                model=model,
-                contents=contents,
-                config={"system_instruction": system_prompt(instructions)},
-            ),
+            lambda model: self._generate(model, contents, system_prompt(instructions)),
             models=[self.model, self.fallback_model],
             max_retries=self.max_retries,
             sleep=self.sleep,
         )
+
+    def _generate(self, model: str, contents, prompt: str):
+        """One Gemini call. Asks for less "thinking" so voice replies come back faster."""
+
+        config = {"system_instruction": prompt}
+        if self.thinking_level:
+            config["thinking_config"] = {"thinking_level": self.thinking_level}
+
+        try:
+            return self.client.models.generate_content(model=model, contents=contents, config=config)
+        except Exception as e:
+            # If this model or SDK doesn't support the thinking setting, send it without
+            unsupported = isinstance(e, (TypeError, ValueError)) or (
+                getattr(e, "code", None) == 400 and "thinking" in str(e).lower()
+            )
+            if not (self.thinking_level and unsupported):
+                raise
+            return self.client.models.generate_content(
+                model=model, contents=contents, config={"system_instruction": prompt},
+            )
 
     def build_contents(self, message: str, history: list[dict] | None = None):
         """Turn our history format into Gemini's format and add the new message.
@@ -119,7 +139,7 @@ def get_llm() -> GhostLLM:
     """Return the shared GhostLLM. Used as a FastAPI dependency so tests can swap in a fake."""
     global _default_llm
     if _default_llm is None:
-        _default_llm = GhostLLM(fallback_model=GEMINI_FALLBACK_MODEL)
+        _default_llm = GhostLLM(fallback_model=GEMINI_FALLBACK_MODEL, thinking_level=GEMINI_THINKING_LEVEL)
     return _default_llm
 
 

@@ -3,7 +3,7 @@
 
 import time
 
-from backend.config import GEMINI_API_KEY, GEMINI_MODEL, GEMINI_STT_MODEL
+from backend.config import GEMINI_API_KEY, GEMINI_TIMEOUT_SECONDS, GEMINI_FALLBACK_MODEL, GEMINI_STT_MODEL
 from backend.gemini_retry import MAX_RETRIES, call_with_retry
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024  # 10 MB, about 5 minutes of 16 kHz WAV
@@ -22,7 +22,10 @@ class SpeechToText:
                  max_retries: int = MAX_RETRIES, sleep=time.sleep):
         if client is None:
             from google import genai
-            client = genai.Client(api_key=GEMINI_API_KEY)
+            client = genai.Client(
+                api_key=GEMINI_API_KEY,
+                http_options={"timeout": int(GEMINI_TIMEOUT_SECONDS["transcribe"] * 1000)},  # milliseconds
+            )
         self.client = client
         self.model = model
         self.fallback_model = fallback_model  # backup if the main model is overloaded
@@ -73,5 +76,5 @@ def get_stt() -> SpeechToText:
     """Shared instance, used as a FastAPI dependency so tests can swap in a fake."""
     global _default_stt
     if _default_stt is None:
-        _default_stt = SpeechToText(fallback_model=GEMINI_MODEL)
+        _default_stt = SpeechToText(fallback_model=GEMINI_FALLBACK_MODEL)
     return _default_stt
