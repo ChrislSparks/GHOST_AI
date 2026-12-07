@@ -7,7 +7,6 @@ from datetime import datetime, timedelta
 
 from backend.db.crud import DatabaseService
 from backend.db.database import SessionLocal
-from tests.conftest import service
 
 logger = logging.getLogger(__name__)
 

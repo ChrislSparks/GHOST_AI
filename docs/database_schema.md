@@ -22,16 +22,33 @@ All `created_at` values are filled in automatically by the models and are stored
 | created_at      | datetime |                                         |
 
 ## reminders
-| Column          | Type     | Notes                        |
-|-----------------|----------|------------------------------|
-| id              | integer  | Primary key                  |
-| message         | string   | Reminder text                |
-| remind_at       | datetime | When it should trigger (UTC) |
-| is_triggered    | boolean  | Scheduler has processed it   |
-| is_acknowledged | boolean  | User has dismissed the alert |
-| created_at      | datetime | Set when created (UTC)       |
+| Column          | Type     | Notes                                      |
+|-----------------|----------|--------------------------------------------|
+| id              | integer  | Primary key                                |
+| message         | string   | Reminder text                              |
+| remind_at       | datetime | When it triggers next (UTC)                |
+| recurrence      | string   | once (default), daily, weekly, or monthly  |
+| is_triggered    | boolean  | True once a one-time reminder has fired    |
+| is_acknowledged | boolean  | True once the user dismisses the alert     |
+| alert_ready     | boolean  | True while an alert is waiting to be shown |
+| created_at      | datetime | Set when created (UTC)                     |
 
-`is_triggered` means the scheduler has processed the reminder. `is_acknowledged` means the user has dismissed it. The frontend's "what is due?" query returns reminders whose time has passed and that are not yet acknowledged, so overdue reminders keep showing until dismissed.
+**How alerts work:**
+- The scheduler checks every 5 seconds for reminders that are due.
+- A one-time reminder is marked `is_triggered` and won't fire again. A recurring one stays active and moves `remind_at` to its next occurrence.
+- Either way, `alert_ready` becomes true until the user dismisses the alert, which sets `is_acknowledged`.
+
+## tasks
+| Column         | Type     | Notes                                                         |
+|----------------|----------|---------------------------------------------------------------|
+| id             | integer  | Primary key                                                   |
+| title          | string   | What the task is (up to 300 characters)                       |
+| status         | string   | pending (default), in_progress, completed, or failed          |
+| failure_reason | string   | Optional; why the task failed (empty unless status is failed) |
+| created_at     | datetime | Set automatically when the task is created (UTC)              |
+| completed_at   | datetime | Optional; set when the task is completed (UTC)                |
+
+Only `pending` and `completed` are used so far. `in_progress` and `failed` are in the schema for the task manager view, so the table won't need to change when those are added.
 
 ## user_settings
 | Column          | Type    | Notes                     |
