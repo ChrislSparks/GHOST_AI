@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G.H.O.S.T. | Command Center</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+
+<body>
+
+    <!-- Navigation -->
+    <header class="topbar">
+        <div class="brand">G.H.O.S.T.</div>
+
+        <nav>
+            <a href="/pages/dashboard.html" class="active">Command Center</a>
+            <a href="/">Chat</a>
+            <a href="/pages/log.html">Memory</a>
+            <a href="/pages/config.html">Settings</a>
+        </nav>
+
+        <div class="connection">
+            <span class="status-dot"></span>
+            <span id="connection-status">Checking...</span>
+        </div>
+    </header>
+
+    <!-- Main Dashboard -->
+    <main class="dashboard">
+
+        <!-- Left Column -->
+        <aside class="left-panel">
+
+            <section class="panel">
+                <h2>Daily Briefing</h2>
+                <div id="clock">00:00</div>
+                <div id="date"></div>
+
+                <div class="weather">
+                    <span class="weather-icon">☀</span>
+                    <div>
+                        <h3>Weather</h3>
+                        <p>Not connected</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>Upcoming Events</h2>
+                <p class="muted">Calendar not connected.</p>
+            </section>
+
+            <section class="panel">
+                <h2>Reminders</h2>
+                <p class="muted">Awaiting integration.</p>
+            </section>
+
+        </aside>
+
+        <!-- Center AI Core -->
+        <section class="center-panel">
+
+            <div class="core-container" id="ai-core" data-state="idle">
+
+                <div class="core-glow"></div>
+
+                <div class="ring ring-outer"></div>
+                <div class="ring ring-one"></div>
+                <div class="ring ring-two"></div>
+                <div class="ring ring-three"></div>
+                <div class="ring ring-four"></div>
+
+                <div class="core-center"></div>
+
+            </div>
+
+            <h1 class="core-title">G.H.O.S.T.</h1>
+
+            <p id="core-status" aria-live="polite">
+                AWAITING COMMAND
+            </p>
+
+            <!-- Temporary animation testing controls -->
+            <div class="state-controls">
+                <button data-mode="idle">Idle</button>
+                <button data-mode="listening">Listening</button>
+                <button data-mode="thinking">Thinking</button>
+                <button data-mode="speaking">Speaking</button>
+                <button data-mode="executing">Executing</button>
+                <button data-mode="error">Error</button>
+            </div>
+
+        </section>
+
+        <!-- Right Column -->
+        <aside class="right-panel">
+
+            <section class="panel">
+                <h2>Active Tasks</h2>
+                <p class="muted">Awaiting integration.</p>
+            </section>
+
+            <section class="panel">
+                <h2>System Activity</h2>
+                <p id="activity-log">Dashboard initialized.</p>
+            </section>
+
+        </aside>
+
+    </main>
+
+    <!-- Latest Response -->
+    <section class="response-panel panel">
+        <h2>Latest Response</h2>
+        <p id="latest-response" aria-live="polite">
+            Command center initialized. Standing by.
+        </p>
+    </section>
+
+    <!-- Command Input -->
+    <form class="command-bar" id="command-form">
+        <button type="button" id="mic-button" disabled title="Voice integration pending">
+            MIC
+        </button>
+
+        <input
+            type="text"
+            id="command-input"
+            placeholder="Transmit a command..."
+            maxlength="2000"
+            aria-label="Command"
+            autocomplete="off"
+        >
+
+        <button type="submit" id="send-command">SEND</button>
+    </form>
+
+    <script src="../js/dashboard.js"></script>
+
+</body>
+</html>
