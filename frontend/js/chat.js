@@ -115,6 +115,10 @@ function glitch() {
 // reply isn't shown yet: it returns { reply, reveal } and voice.js calls reveal() the moment
 // G.H.O.S.T. starts speaking, so the text and the voice appear together.
 async function sendMessage(text, inputType = "text", { deferReply = false } = {}) {
+  if (busy || (typeof switchingConversation !== "undefined" && switchingConversation) || (typeof modifyingConversation !== "undefined" && modifyingConversation)
+  ) {
+      return null;
+  }
   addBubble("user", text);
   const typing = showTyping();
   setBusy(true);
@@ -128,7 +132,7 @@ async function sendMessage(text, inputType = "text", { deferReply = false } = {}
 
     readoutLatency.textContent = Math.round(performance.now() - started) + " ms";
     conversationId = String(data.conversation_id);
-    storage.set(CONVO_KEY, conversationId);
+    document.dispatchEvent(new Event("ghost:conversation-changed"));
     const show = () => {
       typing.remove();
       addBubble("assistant", data.reply, { decode: true });
@@ -181,12 +185,13 @@ async function loadHistory() {
 }
 
 function startNewChat() {
-  conversationId = null;
-  storage.remove(CONVO_KEY);
-  clearChat();
-  setStatus("online");
-  readoutLatency.textContent = "-- ms";
-  input.focus();
+    conversationId = null;
+    storage.remove(CONVO_KEY);
+    clearChat();
+    setStatus("online");
+    readoutLatency.textContent = "-- ms";
+    document.dispatchEvent(new Event("ghost:conversation-changed"));
+    input.focus();
 }
 
 // ---------------------------------------------------------------------------
@@ -215,8 +220,12 @@ function autoResize() {
 }
 input.addEventListener("input", autoResize);
 
-newChatBtn.addEventListener("click", startNewChat);
-
+newChatBtn.addEventListener("click", () => {
+    if (typeof conversationLocked === "function" && conversationLocked()) 
+      return;
+    if (busy) return;
+    startNewChat();
+  });
 loadHistory();
 input.focus();
 

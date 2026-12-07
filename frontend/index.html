@@ -1,130 +1,385 @@
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>G.H.O.S.T.</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261206c">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>G.H.O.S.T. | Chat</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/styles.css?v=20261206c">
+    <link rel="stylesheet" href="css/chat-layout.css">
 </head>
-<body>
-  <canvas id="particles" class="particles" aria-hidden="true"></canvas>
-  <div class="backdrop" aria-hidden="true"></div>
-  <div class="vignette" aria-hidden="true"></div>
 
-  <!-- Boot sequence (plays once per browser session) -->
-  <div class="boot" id="boot">
-    <div class="boot-activate" id="boot-activate">
-      <button type="button" class="activate-btn" aria-label="Activate G.H.O.S.T.">
-        <span class="activate-ring r1"></span>
-        <span class="activate-ring r2"></span>
-        <span class="activate-ring r3"></span>
-        <span class="activate-core"></span>
-      </button>
-      <p class="activate-title">G.H.O.S.T.</p>
-      <p class="activate-cta">[ Press to activate ]</p>
-      <p class="activate-hint">Click or press any key</p>
+<body class="chat-page">
+
+    <!-- Animated Background -->
+    <canvas id="particles" class="particles" aria-hidden="true"></canvas>
+    <div class="backdrop" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- Original Boot Sequence -->
+    <div class="boot" id="boot">
+
+        <div class="boot-activate" id="boot-activate">
+
+            <button type="button" class="activate-btn"
+                aria-label="Activate G.H.O.S.T.">
+
+                <span class="activate-ring r1"></span>
+                <span class="activate-ring r2"></span>
+                <span class="activate-ring r3"></span>
+                <span class="activate-core"></span>
+
+            </button>
+
+            <p class="activate-title">G.H.O.S.T.</p>
+            <p class="activate-cta">[ Press to activate ]</p>
+            <p class="activate-hint">Click or press any key</p>
+
+        </div>
+
+        <div class="boot-lines" id="boot-lines"
+            aria-hidden="true"></div>
+
     </div>
-    <div class="boot-lines" id="boot-lines" aria-hidden="true"></div>
-  </div>
 
-  <div class="shell">
-    <!-- ================= Side panel ================= -->
-    <aside class="side">
-      <div class="core-wrap">
-        <svg class="core" id="status-eye" data-state="online" viewBox="0 0 200 200" aria-hidden="true">
-          <defs>
-            <radialGradient id="coreFill" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#ffffff" />
-              <stop offset="35%" style="stop-color: var(--glow-1)" />
-              <stop offset="100%" style="stop-color: var(--glow-1); stop-opacity: 0" />
-            </radialGradient>
-          </defs>
-          <line class="cross" x1="100" y1="2" x2="100" y2="38" />
-          <line class="cross" x1="100" y1="162" x2="100" y2="198" />
-          <line class="cross" x1="2" y1="100" x2="38" y2="100" />
-          <line class="cross" x1="162" y1="100" x2="198" y2="100" />
-          <circle class="r ticks" cx="100" cy="100" r="90" />
-          <circle class="r arcs"  cx="100" cy="100" r="78" />
-          <circle class="r thin"  cx="100" cy="100" r="66" />
-          <circle class="r seg"   cx="100" cy="100" r="54" />
-          <g class="orbit"><circle class="orbit-dot" cx="100" cy="22" r="3.5" /></g>
-          <g class="orbit orbit-2"><circle class="orbit-dot" cx="100" cy="34" r="2.2" /></g>
-          <circle class="r inner" cx="100" cy="100" r="38" />
-          <circle class="halo" cx="100" cy="100" r="34" fill="url(#coreFill)" />
-          <circle class="pupil" cx="100" cy="100" r="11" />
-        </svg>
-      </div>
+    <!-- Shared Navigation -->
+    <header class="topbar">
 
-      <h1 class="title" data-text="G.H.O.S.T.">G.H.O.S.T.</h1>
-      <p class="subtitle">AI voice assistant</p>
+        <div class="brand">G.H.O.S.T.</div>
 
-      <div class="status-pill"><span class="status-dot"></span><span id="status-text">Online</span></div>
+        <nav aria-label="Pages">
+            <a href="/pages/dashboard.html">Command Center</a>
+            <a href="/" class="active" aria-current="page">Chat</a>
+            <a href="/pages/log.html">Memory</a>
+            <a href="/pages/config.html">Settings</a>
+        </nav>
 
-      <nav class="nav" aria-label="Pages">
-        <a href="/" class="active" aria-current="page">Chat</a>
-        <a href="/pages/log.html">Log</a>
-        <a href="/pages/config.html">Settings</a>
-      </nav>
-
-      <dl class="readouts">
-        <div><dt>Session</dt><dd id="readout-session">----</dd></div>
-        <div><dt>Messages</dt><dd id="readout-count">0</dd></div>
-        <div><dt>Latency</dt><dd id="readout-latency">-- ms</dd></div>
-        <div><dt>Link</dt><dd id="readout-link">Secure</dd></div>
-      </dl>
-
-      <button class="btn-secondary" id="new-chat-btn" type="button">New chat</button>
-    </aside>
-
-    <!-- ================= Console ================= -->
-    <section class="console" id="console">
-      <span class="corner tl"></span><span class="corner tr"></span>
-      <span class="corner bl"></span><span class="corner br"></span>
-
-      <header class="console-bar">
-        <span>// Comms channel</span>
-        <span class="bar-right"><span class="wake-indicator" id="wake-indicator" hidden></span><span class="blink"></span>Live</span>
-      </header>
-
-      <main class="chat" id="chat-log" aria-live="polite">
-        <div class="empty-state" id="empty-state">
-          <p class="empty-kicker">// Link established</p>
-          <p class="empty-title">Standing by<span class="caret">_</span></p>
-          <p class="empty-sub">Ask G.H.O.S.T. anything to begin.</p>
+        <div class="connection">
+            <span class="status-dot"></span>
+            <span>CHAT</span>
         </div>
-      </main>
 
-      <form class="composer" id="chat-form" autocomplete="off">
-        <!-- Hands-free "Hey Ghost" wake word: js/wakeword.js -->
-        <button class="btn-icon wake-btn" id="wake-btn" type="button" aria-pressed="false" title="Hands-free off">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M7.5 8.5a6.5 6.5 0 0 0 0 7M4.5 6a10 10 0 0 0 0 12M16.5 8.5a6.5 6.5 0 0 1 0 7M19.5 6a10 10 0 0 1 0 12"/>
-            <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
-          </svg>
-        </button>
-        <!-- Mic button is controlled by js/voice.js -->
-        <button class="btn-icon" id="mic-btn" type="button" title="Voice input" disabled>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
-          </svg>
-        </button>
-        <div class="input-frame">
-          <span class="prompt">&gt;</span>
-          <textarea id="message-input" rows="1" placeholder="Transmit a message..." maxlength="2000"></textarea>
-        </div>
-        <button class="btn-primary" id="send-btn" type="submit"><span>Send</span></button>
-      </form>
-    </section>
-  </div>
+    </header>
 
-  <script src="js/app.js?v=20261206c"></script>
-  <script src="js/effects.js?v=20261206c"></script>
-  <script src="js/chat.js?v=20261206c"></script>
-  <script src="js/voice.js?v=20261206c"></script>
-  <script src="js/reminders.js?v=20261206c"></script>
-  <script src="js/wakeword.js?v=20261206c"></script>
+    <!-- Three Column Chat Workspace -->
+    <div class="shell chat-workspace">
+
+        <!-- Left Column: Conversations -->
+        <aside class="conversation-sidebar">
+
+            <h2 class="panel-heading">Conversations</h2>
+
+            <button class="btn-secondary" id="new-chat-btn"
+                type="button">
+                + New Chat
+            </button>
+
+            <input
+                type="search"
+                id="conversation-search"
+                placeholder="Search conversations..."
+                aria-label="Search conversations"
+                autocomplete="off"
+            >
+
+            <div id="conversation-list">
+                <p class="sidebar-empty">
+                    Loading conversations...
+                </p>
+            </div>
+
+            <a href="/pages/log.html" class="memory-link">
+                View Memory Archive
+            </a>
+
+        </aside>
+
+        <!-- Center Column: Chat Console -->
+        <section class="console" id="console">
+
+            <span class="corner tl"></span>
+            <span class="corner tr"></span>
+            <span class="corner bl"></span>
+            <span class="corner br"></span>
+
+            <header class="console-bar">
+
+                <span>// Comms channel</span>
+
+                <span class="bar-right">
+
+                    <span class="wake-indicator"
+                        id="wake-indicator" hidden></span>
+
+                    <span class="blink"></span>
+                    Live
+
+                </span>
+
+            </header>
+
+            <!-- Conversation Messages -->
+            <main class="chat" id="chat-log" aria-live="polite">
+
+                <div class="empty-state" id="empty-state">
+
+                    <p class="empty-kicker">
+                        // Link established
+                    </p>
+
+                    <p class="empty-title">
+                        Standing by<span class="caret">_</span>
+                    </p>
+
+                    <p class="empty-sub">
+                        Ask G.H.O.S.T. anything to begin.
+                    </p>
+
+                </div>
+
+            </main>
+
+            <!-- Message Composer -->
+            <form class="composer" id="chat-form" autocomplete="off">
+
+                <!-- Wake Word -->
+                <button class="btn-icon wake-btn"
+                    id="wake-btn"
+                    type="button"
+                    aria-pressed="false"
+                    title="Hands-free off">
+
+                    <svg viewBox="0 0 24 24" width="20"
+                        height="20" aria-hidden="true">
+
+                        <path fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            d="M7.5 8.5a6.5 6.5 0 0 0 0 7M4.5 6a10 10 0 0 0 0 12M16.5 8.5a6.5 6.5 0 0 1 0 7M19.5 6a10 10 0 0 1 0 12"/>
+
+                        <circle cx="12" cy="12" r="2.2"
+                            fill="currentColor"/>
+
+                    </svg>
+
+                </button>
+
+                <!-- Microphone -->
+                <button class="btn-icon"
+                    id="mic-btn"
+                    type="button"
+                    title="Voice input"
+                    disabled>
+
+                    <svg viewBox="0 0 24 24" width="20"
+                        height="20" aria-hidden="true">
+
+                        <path fill="currentColor"
+                            d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
+
+                    </svg>
+
+                </button>
+
+                <div class="input-frame">
+
+                    <span class="prompt">&gt;</span>
+
+                    <textarea
+                        id="message-input"
+                        rows="1"
+                        placeholder="Transmit a message..."
+                        maxlength="2000"
+                        aria-label="Message"
+                    ></textarea>
+
+                </div>
+
+                <button class="btn-primary"
+                    id="send-btn"
+                    type="submit">
+
+                    <span>Send</span>
+
+                </button>
+
+            </form>
+
+        </section>
+
+        <!-- Right Column: AI Companion -->
+        <aside class="side companion-sidebar">
+
+            <div class="core-wrap">
+
+                <svg class="core"
+                    id="status-eye"
+                    data-state="online"
+                    viewBox="0 0 200 200"
+                    aria-hidden="true">
+
+                    <defs>
+                        <radialGradient id="coreFill"
+                            cx="50%" cy="50%" r="50%">
+
+                            <stop offset="0%" stop-color="#ffffff"/>
+
+                            <stop offset="35%"
+                                style="stop-color: var(--glow-1)"/>
+
+                            <stop offset="100%"
+                                style="stop-color: var(--glow-1); stop-opacity: 0"/>
+
+                        </radialGradient>
+                    </defs>
+
+                    <line class="cross" x1="100" y1="2" x2="100" y2="38"/>
+                    <line class="cross" x1="100" y1="162" x2="100" y2="198"/>
+                    <line class="cross" x1="2" y1="100" x2="38" y2="100"/>
+                    <line class="cross" x1="162" y1="100" x2="198" y2="100"/>
+
+                    <circle class="r ticks" cx="100" cy="100" r="90"/>
+                    <circle class="r arcs" cx="100" cy="100" r="78"/>
+                    <circle class="r thin" cx="100" cy="100" r="66"/>
+                    <circle class="r seg" cx="100" cy="100" r="54"/>
+
+                    <g class="orbit">
+                        <circle class="orbit-dot" cx="100" cy="22" r="3.5"/>
+                    </g>
+
+                    <g class="orbit orbit-2">
+                        <circle class="orbit-dot" cx="100" cy="34" r="2.2"/>
+                    </g>
+
+                    <circle class="r inner" cx="100" cy="100" r="38"/>
+                    <circle class="halo" cx="100" cy="100" r="34"
+                        fill="url(#coreFill)"/>
+                    <circle class="pupil" cx="100" cy="100" r="11"/>
+
+                </svg>
+
+            </div>
+
+            <h1 class="title" data-text="G.H.O.S.T.">
+                G.H.O.S.T.
+            </h1>
+
+            <p class="subtitle">AI Voice Assistant</p>
+
+            <div class="status-pill">
+                <span class="status-dot"></span>
+                <span id="status-text">Online</span>
+            </div>
+
+            <!-- Session Details -->
+            <section class="companion-panel">
+
+                <h2 class="panel-heading">Session Details</h2>
+
+                <dl class="readouts">
+
+                    <div>
+                        <dt>Session</dt>
+                        <dd id="readout-session">----</dd>
+                    </div>
+
+                    <div>
+                        <dt>Messages</dt>
+                        <dd id="readout-count">0</dd>
+                    </div>
+
+                    <div>
+                        <dt>Latency</dt>
+                        <dd id="readout-latency">-- ms</dd>
+                    </div>
+
+                    <div>
+                        <dt>Link</dt>
+                        <dd id="readout-link">Local</dd>
+                    </div>
+
+                </dl>
+
+            </section>
+
+            <!-- Voice Controls -->
+            <section class="companion-panel">
+
+                <h2 class="panel-heading">Voice Controls</h2>
+
+                <div class="voice-control-row">
+                    <div>
+                        <span class="control-name">Hands-free mode</span>
+                        <span class="control-description" id="wake-status">
+                            Disabled
+                        </span>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="voice-toggle"
+                        id="handsfree-toggle"
+                        aria-label="Hands-free mode"
+                        aria-pressed="false">
+                    </button>
+                </div>
+
+                <div class="voice-control-row">
+                    <div>
+                        <span class="control-name">Voice responses</span>
+                        <span class="control-description">
+                            Enable spoken voice replies
+                        </span>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="voice-toggle"
+                        id="voice-toggle"
+                        aria-label="Voice responses"
+                        aria-pressed="true">
+                    </button>
+                </div>
+
+                <div class="voice-control-row">
+                    <div>
+                        <span class="control-name">Microphone</span>
+                        <span class="control-description" id="microphone-status">
+                            Standby
+                        </span>
+                    </div>
+
+                    <span class="microphone-light" id="microphone-light"></span>
+                </div>
+
+                <a href="/pages/config.html" class="memory-link">
+                    Voice Settings
+                </a>
+
+            </section>
+
+        </aside>
+
+    </div>
+
+    <!-- Original JavaScript -->
+    <script src="js/app.js?v=20261206c"></script>
+    <script src="js/effects.js?v=20261206c"></script>
+    <script src="js/chat.js?v=20261206c"></script>
+    <script src="js/voice.js?v=20261206c"></script>
+    <script src="js/reminders.js?v=20261206c"></script>
+    <script src="js/wakeword.js?v=20261206c"></script>
+    <script src="js/conversations.js"></script>
+    <script src="js/companion.js"></script>
+
 </body>
 </html>
