@@ -59,6 +59,16 @@ class UserSettings(Base):
     response_length: Mapped[str] = mapped_column(String(30), default="medium")
     save_history: Mapped[bool] = mapped_column(Boolean, default=True)
 
+class Task(Base):
+    __tablename__ = "tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    failure_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
 # class UploadedFiles(Base):
     # __tablename__ ="uploaded_files"
     # Add later when file upload tasks are completed
