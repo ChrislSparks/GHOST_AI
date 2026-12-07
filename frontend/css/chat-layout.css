@@ -373,3 +373,148 @@
     }
 
 }
+
+/* =========================================
+   Conversation History
+   ========================================= */
+
+.conversation-group {
+    margin: 22px 8px 10px;
+
+    font-family: "Rajdhani", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+
+    letter-spacing: 2px;
+    text-transform: uppercase;
+
+    color: var(--muted);
+}
+
+.conversation-group:first-child {
+    margin-top: 4px;
+}
+
+.conversation-item {
+    position: relative;
+
+    display: flex;
+    align-items: center;
+
+    min-width: 0;
+    margin-bottom: 5px;
+
+    border: 1px solid transparent;
+    border-left: 2px solid transparent;
+
+    transition: background 0.2s,
+                border-color 0.2s;
+}
+
+.conversation-item:hover {
+    background: rgba(110, 227, 255, 0.05);
+}
+
+.conversation-item.active {
+    background: rgba(110, 227, 255, 0.09);
+
+    border-color: rgba(110, 227, 255, 0.12);
+    border-left-color: #6ee3ff;
+}
+
+.conversation-select {
+    display: flex;
+    flex-direction: column;
+
+    flex: 1;
+    min-width: 0;
+    gap: 6px;
+
+    padding: 14px 10px;
+
+    border: none;
+    background: transparent;
+
+    text-align: left;
+    cursor: pointer;
+}
+
+.conversation-title {
+    display: block;
+
+    font-family: "Inter", sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+
+    color: var(--text);
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.conversation-item.active .conversation-title {
+    color: #6ee3ff;
+}
+
+.conversation-preview {
+    display: block;
+
+    font-family: "Inter", sans-serif;
+    font-size: 11px;
+
+    color: var(--muted);
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.conversation-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    padding-right: 6px;
+
+    opacity: 0;
+
+    transition: opacity 0.2s;
+}
+
+.conversation-item:hover .conversation-actions,
+.conversation-item.active .conversation-actions,
+.conversation-item:focus-within .conversation-actions {
+    opacity: 1;
+}
+
+.conversation-actions button {
+    width: 26px;
+    height: 28px;
+
+    background: transparent;
+    border: 1px solid transparent;
+
+    color: var(--muted);
+    font-size: 17px;
+
+    cursor: pointer;
+}
+
+.conversation-actions button:hover {
+    color: #6ee3ff;
+    border-color: #234653;
+    background: rgba(110, 227, 255, 0.08);
+}
+
+.conversation-actions .delete-conversation:hover {
+    color: #ff6578;
+    border-color: #ff6578;
+    background: rgba(255, 101, 120, 0.08);
+}
+
+@media (hover: none) {
+    .conversation-actions {
+        opacity: 1;
+    }
+}
