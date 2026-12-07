@@ -92,8 +92,12 @@ setInterval(checkHealth, 30000);
 
 // Send Commands to G.H.O.S.T.
 
-async function sendCommand(message) {
-    if (busy) return;
+async function sendMessage(
+    message,
+    inputType = "text",
+    { deferReply = false } = {}
+) {
+    if (busy) return null;
 
     busy = true;
     sendButton.disabled = true;
@@ -104,7 +108,7 @@ async function sendCommand(message) {
     try {
         const body = {
             message: message,
-            input_type: "text",
+            input_type: inputType,
             timezone_offset_minutes:
                 -new Date().getTimezoneOffset()
         };
@@ -130,19 +134,32 @@ async function sendCommand(message) {
         }
 
         const data = await result.json();
-
         conversationId = data.conversation_id;
-        response.textContent = data.reply;
 
+        const reveal = () => {
+            response.textContent = data.reply;
+        };
+
+        if (deferReply) {
+            return {
+                reply: data.reply,
+                reveal: reveal
+            };
+        }
+
+        reveal();
         setCoreState("idle");
+
+        return data.reply;
 
     } catch (error) {
         console.error(error);
 
         response.textContent =
-            "Unable to complete your request. Please try again.";
+            "Unable to complete your request.";
 
         setCoreState("error");
+        return null;
 
     } finally {
         busy = false;
@@ -157,8 +174,77 @@ form.addEventListener("submit", event => {
 
     const message = input.value.trim();
 
-    if (!message || busy) return;
+    if (!message || busy ||
+    (window.ghostVoice &&
+     window.ghostVoice.mode() !== "idle")) return;
 
     input.value = "";
-    sendCommand(message);
+    send(message);
+});
+
+// --------------------------------------------------
+// Voice Engine Compatibility
+// Connects the existing voice.js to the dashboard.
+// --------------------------------------------------
+
+const statusEye = core;
+const newChatBtn = document.getElementById("new-chat-btn");
+
+// Translate voice engine states into dashboard states.
+
+function setStatus(state) {
+    const stateMap = {
+        online: "idle",
+        listening: "listening",
+        transcribing: "thinking",
+        thinking: "thinking",
+        speaking: "speaking",
+        error: "error"
+    };
+
+    setCoreState(stateMap[state] || "idle");
+}
+
+// Display messages from the voice engine.
+
+function addBubble(role, text, options = {}) {
+    if (role === "assistant") {
+        response.textContent = text;
+    }
+
+    if (options.error) {
+        setCoreState("error");
+    }
+}
+
+// Use the default speaking speed for now.
+
+function speakingRate() {
+    return 1.0;
+}
+
+// Reset the active conversation.
+
+newChatBtn.addEventListener("click", () => {
+    if (busy) return;
+
+    conversationId = null;
+
+    response.textContent =
+        "New conversation initialized.";
+
+    setCoreState("idle");
+    input.focus();
+});
+
+// Prevent typed commands during voice activity.
+
+document.addEventListener("ghost:voice-mode", event => {
+    const mode = event.detail;
+
+    sendButton.disabled = busy || mode !== "idle";
+
+    if (mode === "transcribing" || mode === "sending") {
+        setCoreState("thinking");
+    }
 });

@@ -491,3 +491,71 @@ input:focus-visible {
         transition: none !important;
     }
 }
+
+/* Real-time audio reactive core */
+
+.core-container {
+    --level: 0;
+}
+
+.core-container.reactive .core-center {
+    animation: none;
+
+    transform: scale(
+        calc(1 + var(--level) * 0.8)
+    );
+
+    filter: drop-shadow(
+        0 0 calc(15px + var(--level) * 45px)
+        var(--core-color)
+    );
+
+    transition: transform 60ms linear;
+}
+
+.core-container.reactive .core-glow {
+    animation: none;
+
+    opacity: calc(0.15 + var(--level) * 0.5);
+
+    transform: scale(
+        calc(1 + var(--level) * 0.3)
+    );
+}
+
+.core-container.reactive .ring-four {
+    transform: scale(
+        calc(1 + var(--level) * 0.2)
+    );
+
+    transition: transform 60ms linear;
+}
+
+/* Microphone activity */
+
+#mic-btn.active {
+    background: #6ce7b5;
+    box-shadow: 0 0 20px #6ce7b566;
+}
+
+#mic-btn.speaking {
+    background: #58cce8;
+    box-shadow: 0 0 20px #58cce866;
+}
+
+/* New conversation button */
+
+#new-chat-btn {
+    padding: 10px 24px;
+    margin-top: 12px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--accent);
+    letter-spacing: 2px;
+    cursor: pointer;
+}
+
+#new-chat-btn:hover {
+    border-color: var(--accent);
+    background: #58cce811;
+}

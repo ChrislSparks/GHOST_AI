@@ -83,6 +83,10 @@
                 AWAITING COMMAND
             </p>
 
+            <button type="button" id="new-chat-btn">
+                NEW CHAT
+            </button>
+
             <!-- Temporary animation testing controls -->
             <div class="state-controls">
                 <button data-mode="idle">Idle</button>
@@ -122,7 +126,7 @@
 
     <!-- Command Input -->
     <form class="command-bar" id="command-form">
-        <button type="button" id="mic-button" disabled title="Voice integration pending">
+        <button type="button" id="mic-btn" title="Talk to G.H.O.S.T.">
             MIC
         </button>
 
@@ -138,7 +142,9 @@
         <button type="submit" id="send-command">SEND</button>
     </form>
 
-    <script src="../js/dashboard.js"></script>
+<!-- JavaScript -->
+<script src="../js/dashboard.js"></script>
+<script src="../js/voice.js"></script>
 
 </body>
 </html>
