@@ -78,4 +78,117 @@ def _fetch_json(url: str) -> dict:
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
         raise ValueError("The weather service could not be reached. Please try again.") from None
 
-    
+# ACTIONS:
+
+# Action to get the current time in a specified timezone, returning a formatted string with the time and date.
+def get_time(params: dict, service: DatabaseService) -> str:
+    timezone_name = params.get("timezone")
+    if timezone_name:
+        try:
+            now = datetime.now(ZoneInfo(str(timezone_name)))
+        except ZoneInfoNotFoundError:
+            raise ValueError(f"Unknown time zone: {timezone_name}") from None
+    else:
+        now = datetime.now()
+    return f"It's {now.strftime('%I:%M %p').lstrip('0')} on {now:%A, %B} {now.day}."
+
+# Action to get the current weather for a specified location and units (Fahrenheit or Celsius), returning a formatted string with the weather description, temperature, and wind speed.
+def get_weather(params: dict, service: DatabaseService) -> str:
+    location = _require(params, "location")
+    units = str(params.get("units") or "fahrenheit").strip().lower()
+    if units not in ("fahrenheit", "celsius"):
+        raise ValueError("units must be 'fahrenheit' or 'celsius'.")
+
+    # The place search only matches city names, so "Los Angeles, California" becomes "Los Angeles"
+    city = location.split(",")[0].strip()
+    geo_query = urllib.parse.urlencode({"name": city, "count": 1, "language": "en", "format": "json"})
+    results = _fetch_json(f"https://geocoding-api.open-meteo.com/v1/search?{geo_query}").get("results")
+    if not results:
+        raise ValueError(f"Could not find a place called '{location}'.")
+    place = results[0]
+
+    wind_unit = "mph" if units == "fahrenheit" else "kmh"
+    forecast_query = urllib.parse.urlencode({
+        "latitude": place["latitude"],
+        "longitude": place["longitude"],
+        "current": "temperature_2m,weather_code,wind_speed_10m",
+        "temperature_unit": units,
+        "wind_speed_unit": wind_unit,
+    })
+    current = _fetch_json(f"https://api.open-meteo.com/v1/forecast?{forecast_query}").get("current")
+    if not current or current.get("temperature_2m") is None:
+        raise ValueError("The weather service returned no current conditions.")
+
+    description = WEATHER_CODES.get(current.get("weather_code"), "unsettled weather")
+    degrees = "°F" if units == "fahrenheit" else "°C"
+    wind_label = "mph" if units == "fahrenheit" else "km/h"
+    name = place.get("name", city)
+    if place.get("admin1"):
+        name += f", {place['admin1']}"
+    return (
+        f"{name}: {description}, {round(current['temperature_2m'])}{degrees}, "
+        f"wind {round(current.get('wind_speed_10m') or 0)} {wind_label}."
+    )
+
+# Action to summarize a conversation by retrieving its messages, generating a transcript, and asking the AI to summarize it in three sentences or fewer.
+def summarize_conversation(params: dict, service: DatabaseService) -> str:
+    conversation_id = _require_int(params, "conversation_id")
+    messages = _load_messages(service, conversation_id)
+
+    instruction = "Summarize this conversation in three sentences or fewer.\n\n"
+    # The AI service limits message length, so keep only the most recent part if needed
+    room = get_llm().max_length - len(instruction)
+    transcript = _transcript(messages)
+    if len(transcript) > room:
+        transcript = transcript[-room:]
+
+    return _ask_llm(instruction + transcript)
+
+# Action to draft text based on a request and optional tone, asking the AI to write the full text rather than a short spoken answer.
+def draft_text(params: dict, service: DatabaseService) -> str:
+    request = _require(params, "request")
+    tone = str(params.get("tone") or "").strip()
+
+    prompt = f"Write the following: {request}"
+    if tone:
+        prompt += f"\nTone: {tone}"
+
+    instructions = "For this request, write the full text that was asked for, not a short spoken answer."
+    return _ask_llm(prompt, instructions)
+
+# Action to export a conversation to a text file, saving it in the exports directory and returning the file name.
+def export_conversation(params: dict, service: DatabaseService) -> str:
+    conversation_id = _require_int(params, "conversation_id")
+    messages = _load_messages(service, conversation_id)
+    conversation = service.get_conversation(conversation_id)
+
+    EXPORT_DIR.mkdir(exist_ok=True)
+    path = EXPORT_DIR / f"conversation-{conversation_id}.txt"
+    path.write_text(f"{conversation.title}\n\n{_transcript(messages)}\n", encoding="utf-8")
+    return f"Exported {len(messages)} messages to {path.name}"
+
+# Action to clean up old conversations that haven't been active for a specified number of days, requiring confirmation from the user before deletion.
+def cleanup_old_conversations(params: dict, service: DatabaseService) -> str:
+    days = _require_int(params, "days")
+    if days < 1:
+        raise ValueError("days must be 1 or more.")
+    if str(params.get("confirm")).strip().lower() not in ("true", "yes"):
+        raise ValueError("Deleting conversations is permanent. Ask the user to confirm, then set confirm to true.")
+
+    cutoff = _utc_now() - timedelta(days=days)
+    old = [row for row in service.list_conversations() if row["last_activity"] < cutoff]
+    for row in old:
+        service.delete_conversation(row["conversation"].id)
+
+    if not old:
+        return f"No conversations were older than {days} days."
+    return f"Deleted {len(old)} conversation{'s' if len(old) != 1 else ''} older than {days} days."
+
+ACTIONS = {
+    "get_time": get_time,
+    "get_weather": get_weather,
+    "summarize_conversation": summarize_conversation,
+    "draft_text": draft_text,
+    "export_conversation": export_conversation,
+    "cleanup_old_conversations": cleanup_old_conversations,
+}
