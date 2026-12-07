@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G.H.O.S.T. | Command Center</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+
+<body>
+    <!-- Animated Background -->
+    <canvas id="particles" class="particles" aria-hidden="true"></canvas>
+    <div class="backdrop" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- Navigation -->
+    <header class="topbar">
+        <div class="brand">G.H.O.S.T.</div>
+
+        <nav>
+            <a href="/pages/dashboard.html" class="active">Command Center</a>
+            <a href="/">Chat</a>
+            <a href="/pages/log.html">Memory</a>
+            <a href="/pages/config.html">Settings</a>
+        </nav>
+
+        <div class="connection">
+            <span class="status-dot"></span>
+            <span id="connection-status">Checking...</span>
+        </div>
+    </header>
+
+    <!-- Main Dashboard -->
+    <main class="dashboard">
+
+        <!-- Left Column -->
+        <aside class="left-panel">
+
+            <section class="panel">
+                <h2>Daily Briefing</h2>
+                <div id="clock">00:00</div>
+                <div id="date"></div>
+
+                <div class="weather">
+                    <span class="weather-icon">☀</span>
+                    <div>
+                        <h3>Weather</h3>
+                        <p>Not connected</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>Upcoming Events</h2>
+                <p class="muted">Calendar not connected.</p>
+            </section>
+
+            <section class="panel">
+                <h2>Reminders</h2>
+                <p class="muted">Awaiting integration.</p>
+            </section>
+
+        </aside>
+
+        <!-- Center AI Core -->
+        <section class="center-panel">
+
+            <!-- G.H.O.S.T. Original AI Core -->
+            <div class="core-container" id="ai-core" data-state="idle">
+
+                <svg class="core" viewBox="0 0 200 200" aria-hidden="true">
+
+                    <defs>
+                        <radialGradient id="coreFill" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#ffffff"/>
+                            <stop offset="35%" style="stop-color: var(--core-color)"/>
+                            <stop offset="100%" style="stop-color: var(--core-color); stop-opacity: 0"/>
+                        </radialGradient>
+                    </defs>
+
+                    <!-- Crosshairs -->
+                    <line class="cross" x1="100" y1="2" x2="100" y2="38"/>
+                    <line class="cross" x1="100" y1="162" x2="100" y2="198"/>
+                    <line class="cross" x1="2" y1="100" x2="38" y2="100"/>
+                    <line class="cross" x1="162" y1="100" x2="198" y2="100"/>
+
+                    <!-- Rotating Rings -->
+                    <circle class="r ticks" cx="100" cy="100" r="90"/>
+                    <circle class="r arcs" cx="100" cy="100" r="78"/>
+                    <circle class="r thin" cx="100" cy="100" r="66"/>
+                    <circle class="r seg" cx="100" cy="100" r="54"/>
+
+                    <!-- Orbiting Particles -->
+                    <g class="orbit">
+                        <circle class="orbit-dot" cx="100" cy="22" r="3.5"/>
+                    </g>
+
+                    <g class="orbit orbit-2">
+                        <circle class="orbit-dot" cx="100" cy="34" r="2.2"/>
+                    </g>
+
+                    <!-- Inner Core -->
+                    <circle class="r inner" cx="100" cy="100" r="38"/>
+                    <circle class="halo" cx="100" cy="100" r="34" fill="url(#coreFill)"/>
+                    <circle class="pupil" cx="100" cy="100" r="11"/>
+
+                </svg>
+
+            </div>
+
+            <h1 class="core-title">G.H.O.S.T.</h1>
+
+            <p id="core-status" aria-live="polite">
+                AWAITING COMMAND
+            </p>
+
+            <button type="button" id="new-chat-btn">
+                NEW CHAT
+            </button>
+
+            <!-- Temporary animation testing controls -->
+            <div class="state-controls">
+                <button data-mode="idle">Idle</button>
+                <button data-mode="listening">Listening</button>
+                <button data-mode="thinking">Thinking</button>
+                <button data-mode="speaking">Speaking</button>
+                <button data-mode="executing">Executing</button>
+                <button data-mode="error">Error</button>
+            </div>
+
+        </section>
+
+        <!-- Right Column -->
+        <aside class="right-panel">
+
+            <section class="panel">
+                <h2>Active Tasks</h2>
+                <p class="muted">Awaiting integration.</p>
+            </section>
+
+            <section class="panel">
+                <h2>System Activity</h2>
+                <p id="activity-log">Dashboard initialized.</p>
+            </section>
+
+        </aside>
+
+    </main>
+
+    <!-- Latest Response -->
+    <section class="response-panel panel">
+        <h2>Latest Response</h2>
+        <p id="latest-response" aria-live="polite">
+            Command center initialized. Standing by.
+        </p>
+    </section>
+
+    <!-- Command Input -->
+    <form class="command-bar" id="command-form">
+        <button type="button" id="mic-btn" title="Talk to G.H.O.S.T.">
+            MIC
+        </button>
+
+        <input
+            type="text"
+            id="command-input"
+            placeholder="Transmit a command..."
+            maxlength="2000"
+            aria-label="Command"
+            autocomplete="off"
+        >
+
+        <button type="submit" id="send-command">SEND</button>
+    </form>
+
+<!-- JavaScript -->
+<script src="../js/effects.js"></script>
+<script src="../js/dashboard.js"></script>
+<script src="../js/voice.js"></script>
+
+</body>
+</html>
