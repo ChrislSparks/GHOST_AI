@@ -95,7 +95,12 @@
   async function startListening() {
     if (busy) return;
     stopSpeaking();
-    const ctx = getAudioContext();
+    getAudioContext(); // unlock playback now, while we still have the click
+    // The mic gets its own audio context, closed when recording ends. If the mic and
+    // G.H.O.S.T.'s voice share one, Chrome on Windows can keep the voice in "call"
+    // processing afterwards, which makes it sound robotic.
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === "suspended") await ctx.resume();
 
     let stream;
     try {
@@ -103,6 +108,7 @@
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch {
+      ctx.close().catch(() => {});
       return voiceError("Microphone access is blocked. Allow it in the browser's address bar and try again.");
     }
 
@@ -119,7 +125,7 @@
     mute.connect(ctx.destination);
 
     rec = {
-      stream, source, processor, mute,
+      ctx, stream, source, processor, mute,
       chunks: [],
       startedAt: performance.now(),
       lastVoiceAt: 0,
@@ -164,15 +170,17 @@
 
   function endRecording() {
     if (!rec) return null;
-    const { stream, source, processor, mute, chunks, heardSpeech } = rec;
+    const { ctx, stream, source, processor, mute, chunks, heardSpeech } = rec;
     processor.onaudioprocess = null;
     source.disconnect();
     processor.disconnect();
     mute.disconnect();
     stream.getTracks().forEach((t) => t.stop());
+    const rate = ctx.sampleRate;
+    ctx.close().catch(() => {});
     rec = null;
     stopWatchingLevel();
-    return { chunks, heardSpeech, rate: audioCtx.sampleRate };
+    return { chunks, heardSpeech, rate };
   }
 
   async function stopListening(cancel, message) {
