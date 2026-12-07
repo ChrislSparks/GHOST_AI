@@ -226,8 +226,18 @@
       console.error(err);
       return voiceError("Something went wrong sending your message. Try refreshing the page.");
     }
-    if (result) speak(result.reply, result.reveal);
-    else setMode("idle");
+    if (result) {
+          const voiceEnabled =
+              storage.get("ghost_voice_responses") !== "off";
+          if (voiceEnabled) {
+              speak(result.reply, result.reveal);
+          } else {
+              result.reveal();
+              setMode("idle");
+          }
+      } else {
+          setMode("idle");
+    }
   }
 
   // Combine recorded chunks, downsample to 16 kHz, and build a WAV file

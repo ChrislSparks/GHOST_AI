@@ -518,3 +518,147 @@
         opacity: 1;
     }
 }
+
+
+/* =========================================
+   AI Companion Voice Controls
+   ========================================= */
+
+.voice-control-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+    padding: 16px 0;
+
+    border-bottom: 1px solid #23465366;
+}
+
+.control-name {
+    display: block;
+
+    font-family: "Inter", sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+
+    color: var(--text);
+}
+
+.control-description {
+    display: block;
+
+    margin-top: 6px;
+
+    font-size: 11px;
+    color: var(--muted);
+}
+
+
+/* Toggle Switches */
+
+.voice-toggle {
+    position: relative;
+
+    width: 42px;
+    height: 22px;
+
+    flex-shrink: 0;
+
+    border: 1px solid #234653;
+    border-radius: 20px;
+
+    background: #13202b;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s,
+        border-color 0.2s;
+}
+
+.voice-toggle::after {
+    content: "";
+
+    position: absolute;
+
+    top: 3px;
+    left: 3px;
+
+    width: 14px;
+    height: 14px;
+
+    border-radius: 50%;
+
+    background: #829eab;
+
+    transition:
+        transform 0.2s,
+        background 0.2s;
+}
+
+.voice-toggle[aria-pressed="true"] {
+    background: #58cce822;
+    border-color: #58cce8;
+}
+
+.voice-toggle[aria-pressed="true"]::after {
+    transform: translateX(20px);
+
+    background: #6ee3ff;
+    box-shadow: 0 0 8px #58cce8;
+}
+
+.voice-toggle:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+
+/* Microphone Activity Indicator */
+
+.microphone-light {
+    width: 9px;
+    height: 9px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+    background: #829eab;
+}
+
+.microphone-light[data-state="listening"] {
+    background: #6ce7b5;
+    box-shadow: 0 0 12px #6ce7b5;
+
+    animation: microphone-pulse 1s infinite;
+}
+
+.microphone-light[data-state="transcribing"],
+.microphone-light[data-state="sending"] {
+    background: #b295ff;
+    box-shadow: 0 0 12px #b295ff;
+}
+
+.microphone-light[data-state="speaking"] {
+    background: #58cce8;
+    box-shadow: 0 0 12px #58cce8;
+
+    animation: microphone-pulse 0.7s infinite;
+}
+
+@keyframes microphone-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.35;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .microphone-light {
+        animation: none !important;
+    }
+}
