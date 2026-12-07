@@ -1,10 +1,12 @@
 # Create, Read, Update, Delete (CRUD) functions for the database
 
+import json
 from datetime import datetime, timezone
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
-from backend.db.models import Conversation, Message, Reminder, UserSettings
+from backend.db.models import Conversation, Message, Reminder, Task, UserSettings
 VALID_RECURRENCES = {"once", "daily", "weekly", "monthly"}
+VALID_TASK_STATUSES = {"pending", "in_progress", "completed", "failed"}
 
 # Retrieve the current UTC time without timezone information
 def _utc_now() -> datetime:
@@ -217,3 +219,77 @@ class DatabaseService:
         self.db.commit()
         self.db.refresh(reminder)
         return reminder
+
+    # Creates a task and adds it to the database
+    def create_task(self, title: str, action: str, parameters: dict | None = None) -> Task:
+        title = title.strip()
+        if not title:
+            raise ValueError("Task title cannot be empty.")
+        action = action.strip()
+        if not action:
+            raise ValueError("Task action cannot be empty.")
+        parameters = parameters or {}
+        if not isinstance(parameters, dict):
+            raise ValueError("Task parameters must be a dictionary.")
+        try: 
+            parameters_json = json.dumps(parameters)
+        except TypeError:
+            raise ValueError("Task parameters must be JSON serializable.") from None
+        
+        task = Task(title=title[:300], action=action[:50], parameters=parameters_json)
+        self.db.add(task)
+        self.db.commit()
+        self.db.refresh(task)
+        return task
+
+    # Retrieves a task by id, or None if it doesn't exist
+    def get_task(self, task_id: int) -> Task | None:
+        return self.db.get(Task, task_id)
+
+    # Starts a task by changing its status to "in_progress"
+    def start_task(self, task_id: int) -> Task:
+        task = self.db.get(Task, task_id)
+        if task is None:
+            raise ValueError(f"Task with id {task_id} does not exist.")
+        if task.status != "pending":
+            raise ValueError(f"Task with id {task_id} is already {task.status}.")
+        task.status = "in_progress"
+        self.db.commit()
+        self.db.refresh(task)
+        return task
+
+    # Completes a task by changing its status to "completed"
+    def complete_task(self, task_id: int, result: str | None = None) -> Task:
+        task = self.db.get(Task, task_id)
+        if task is None:
+            raise ValueError(f"Task with id {task_id} does not exist.")
+        if task.status != "completed":
+            task.status = "completed"
+            task.result = result
+            task.failure_reason = None
+            task.completed_at = _utc_now()
+        self.db.commit()
+        self.db.refresh(task)
+        return task
+
+    # Fails a task by changing its status to "failed" and recording the reason
+    def fail_task(self, task_id: int, reason: str) -> Task:
+        task = self.db.get(Task, task_id)
+        if task is None:
+            raise ValueError(f"Task with id {task_id} does not exist.")
+        task.status = "failed"
+        task.failure_reason = (reason.strip() or "Unknown error.")[:500]
+        task.result = None
+        task.completed_at = _utc_now()
+        self.db.commit()
+        self.db.refresh(task)
+        return task
+
+    # Lists tasks, optionally filtered by status (pending, in_progress, completed, failed)
+    def list_tasks(self, status: str | None = None) -> list[Task]:
+        stmt = select(Task).order_by(Task.id.desc())
+        if status is not None:
+            if status not in VALID_TASK_STATUSES:
+                raise ValueError("Status must be pending, in_progress, completed, or failed.")
+            stmt = stmt.where(Task.status == status)
+        return list(self.db.scalars(stmt))
