@@ -39,16 +39,21 @@ All `created_at` values are filled in automatically by the models and are stored
 - Either way, `alert_ready` becomes true until the user dismisses the alert, which sets `is_acknowledged`.
 
 ## tasks
-| Column         | Type     | Notes                                                         |
-|----------------|----------|---------------------------------------------------------------|
-| id             | integer  | Primary key                                                   |
-| title          | string   | What the task is (up to 300 characters)                       |
-| status         | string   | pending (default), in_progress, completed, or failed          |
-| failure_reason | string   | Optional; why the task failed (empty unless status is failed) |
-| created_at     | datetime | Set automatically when the task is created (UTC)              |
-| completed_at   | datetime | Optional; set when the task is completed (UTC)                |
+| Column         | Type     | Notes                                                        |
+|----------------|----------|--------------------------------------------------------------|
+| id             | integer  | Primary key                                                  |
+| title          | string   | Readable description, e.g. "Turn off the living room lights" |
+| action         | string   | Which supported action to run, e.g. get_time or set_light    |
+| parameters     | text     | The action's inputs as JSON, e.g. {"room": "living room"}    |
+| status         | string   | pending (default), in_progress, completed, or failed         |
+| result         | text     | Optional; what the action returned when it succeeded         |
+| failure_reason | string   | Optional; why the action failed                              |
+| created_at     | datetime | Set when the task is created (UTC)                           |
+| completed_at   | datetime | Optional; set when the task finishes (UTC)                   |
 
-Only `pending` and `completed` are used so far. `in_progress` and `failed` are in the schema for the task manager view, so the table won't need to change when those are added.
+**How tasks work:**
+- A task is a request for the assistant to do something, such as turn off a light or get the weather.
+- It starts as `pending`, becomes `in_progress` while the action runs, then ends as `completed` (with a `result`) or `failed` (with a `failure_reason`).
 
 ## user_settings
 | Column          | Type    | Notes                     |
