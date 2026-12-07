@@ -6,9 +6,11 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from contextlib import asynccontextmanager
-from backend.api import chat, history, voice, reminders, settings, wakeword
-from backend.db.database import init_db
+from backend.api import chat, history, voice, reminders, settings, wakeword, tasks
+from backend.db.database import init_db, SessionLocal
 from backend.scheduler import reminder_loop
+from backend.task_runner import recover_interrupted_tasks
+
 
 logging.basicConfig(level=logging.INFO)
 
@@ -27,6 +29,11 @@ logging.getLogger("uvicorn.access").addFilter(HidePolling())
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    db = SessionLocal()
+    try:
+        recover_interrupted_tasks(db)
+    finally:
+        db.close()
     task = asyncio.create_task(reminder_loop())
     yield
     task.cancel()
@@ -55,7 +62,7 @@ app.include_router(voice.router)
 app.include_router(reminders.router)
 app.include_router(settings.router)
 app.include_router(wakeword.router)
-
+app.include_router(tasks.router)
 
 @app.get("/health")
 def health():
