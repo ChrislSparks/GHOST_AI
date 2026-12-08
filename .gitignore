@@ -6,6 +6,7 @@ __pycache__/
 ghost.db
 *.db
 *.sqlite3
+exports/
 
 # Saved startup greetings (generated per user)
 backend/voice/cache/

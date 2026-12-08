@@ -39,23 +39,24 @@ All `created_at` values are filled in automatically by the models and are stored
 - Either way, `alert_ready` becomes true until the user dismisses the alert, which sets `is_acknowledged`.
 
 ## tasks
-| Column          | Type     | Notes                                                                          |
-|-----------------|----------|--------------------------------------------------------------------------------|
-| id              | integer  | Primary key                                                                    |
-| title           | string   | Readable description, e.g. "Turn off the living room lights"                   |
-| action          | string   | Which supported action to run, e.g. get_time or set_light                      |
-| parameters      | text     | The action's inputs as JSON, e.g. {"room": "living room"}                      |
-| status          | string   | pending (default), in_progress, completed, or failed                           |
-| result          | text     | Optional; what the action returned when it succeeded                           |
-| failure_reason  | string   | Optional; why the action failed                                                |
-| created_at      | datetime | Set when the task is created (UTC)                                             |
-| completed_at    | datetime | Optional; set when the task finishes (UTC)                                     |
-| message_id      | integer  | Optional; the chat message that announced the task, rewritten when it finishes |
-| is_acknowledged | boolean  | Default false; true once the user dismisses the "task finished" alert          |
+| Column          | Type     | Notes                                              |
+|-----------------|----------|----------------------------------------------------|
+| id              | integer  | Primary key                                        |
+| title           | string   | Readable name, e.g. "Search Weather (Los Angeles)" |
+| action          | string   | Which action to run, e.g. get_weather              |
+| parameters      | text     | The action's inputs as JSON                        |
+| status          | string   | pending, in_progress, completed, or failed         |
+| result          | text     | Optional; what the action returned                 |
+| failure_reason  | string   | Optional; why the action failed                    |
+| message_id      | integer  | Optional; the chat message that announced the task |
+| is_acknowledged | boolean  | True once the user dismisses the task's popup      |
+| created_at      | datetime | Set when created (UTC)                             |
+| completed_at    | datetime | Set when the task finishes (UTC)                   |
 
 **How tasks work:**
-- A task is a request for the assistant to do something, such as turn off a light or get the weather.
-- It starts as `pending`, becomes `in_progress` while the action runs, then ends as `completed` (with a `result`) or `failed` (with a `failure_reason`).
+- A task is something the assistant does for the user, like checking the weather.
+- It starts `pending`, becomes `in_progress` while it runs, then ends `completed` or `failed`.
+- When it ends, the chat message named by `message_id` is rewritten with the outcome.
 
 ## user_settings
 | Column          | Type    | Notes                     |
