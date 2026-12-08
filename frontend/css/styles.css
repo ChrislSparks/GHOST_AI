@@ -504,6 +504,23 @@ body.is-error .status-pill { color: var(--error); border-color: rgba(255, 82, 82
 }
 @keyframes scan { from { background-position: -60% 0; } to { background-position: 160% 0; } }
 
+/* a task is still running: a pulsing bar under the message */
+.bubble.task-working .text::after {
+  content: "";
+  display: block;
+  height: 2px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.6;
+  animation: task-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes task-pulse {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.7; }
+}
+
 /* ================= Composer ================= */
 .composer {
   display: flex;
@@ -1079,4 +1096,28 @@ input[type="range"]::-moz-range-thumb {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* ================= Task Alerts =================
+   Task alerts reuse the reminder alert look; failed tasks use the error color. */
+
+.reminder-alert.task-alert .task-title {
+  font-weight: 600;
+}
+
+.reminder-alert.task-alert .task-detail {
+  margin: 4px 0;
+  max-height: 160px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reminder-alert.task-alert.failed {
+  border-color: var(--error);
+  box-shadow: 0 0 22px rgba(255, 101, 120, 0.24);
+}
+
+.reminder-alert.task-alert.failed strong {
+  color: var(--error);
 }

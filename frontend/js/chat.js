@@ -118,11 +118,16 @@ function trackTask(taskId, bubble) {
   bubble.classList.add("task-working");
 
   async function check() {
+    // The user switched conversations, so stop checking (the popup still appears)
+    if (!bubble.isConnected) return;
+
     try {
       const task = await api(`/tasks/${taskId}`);
       if (task.status === "completed" || task.status === "failed") {
         bubble.classList.remove("task-working");
         decodeText(body, task.message, scrollToBottom);
+        // refresh the sidebar so its preview shows the final message
+        document.dispatchEvent(new Event("ghost:conversation-changed"));
         return;
       }
     } catch {
