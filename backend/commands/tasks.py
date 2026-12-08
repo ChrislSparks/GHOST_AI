@@ -124,3 +124,30 @@ def parse_task(text: str, conversation_id: int | None = None):
         return {"title": "Check Time", "action": "get_time", "parameters": {}}
 
     return None
+
+TASK_LIST_LIMIT = 10
+
+# Cuts long text (like a summary) so the task list stays readable
+def _shorten(text: str, max_length: int = 200) -> str:
+    text = text.strip()
+    return text if len(text) <= max_length else text[: max_length - 3].rstrip() + "..."
+
+# Turns a list of tasks into a reply for the chat, showing the most recent first and limiting the number of tasks shown.
+def describe_tasks(tasks: list, limit: int = TASK_LIST_LIMIT) -> str:
+    if not tasks:
+        return "You don't have any tasks yet. Try asking me for the weather in your city."
+
+    lines = []
+    for number, task in enumerate(tasks[:limit], start=1):
+        line = f"{number}. {task.title}: {task.status.replace('_', ' ')}"
+        if task.status == "completed" and task.result:
+            line += f". {_shorten(task.result)}"
+        elif task.status == "failed" and task.failure_reason:
+            line += f". {_shorten(task.failure_reason)}"
+        lines.append(line)
+
+    if len(tasks) > limit:
+        heading = f"Here are your {limit} most recent tasks:"
+    else:
+        heading = "Here are your tasks:"
+    return heading + "\n" + "\n".join(lines)
