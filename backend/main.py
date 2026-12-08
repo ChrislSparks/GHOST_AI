@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from contextlib import asynccontextmanager
-from backend.api import chat, history, voice, reminders, settings, wakeword, tasks
+from backend.api import chat, history, voice, reminders, settings, wakeword, tasks, privacy
 from backend.db.database import init_db, SessionLocal
 from backend.scheduler import reminder_loop
 from backend.task_runner import recover_interrupted_tasks
@@ -63,7 +63,7 @@ app.include_router(reminders.router)
 app.include_router(settings.router)
 app.include_router(wakeword.router)
 app.include_router(tasks.router)
-
+app.include_router(privacy.router)
 @app.get("/health")
 def health():
     return {"status": "Ghost online"}

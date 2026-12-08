@@ -364,3 +364,56 @@ renderStyle();
   updateReadouts(saved);
   renderSelection();
 })();
+
+// Privacy and Data Control
+const deleteDataBtn = document.getElementById("delete-data-btn");
+const privacyStatus = document.getElementById("privacy-status");
+
+deleteDataBtn.addEventListener("click", async () => {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete your stored data? " +
+    "This action cannot be undone."
+  );
+
+  if (!confirmed) {
+    privacyStatus.textContent = "Deletion cancelled.";
+    return;
+  }
+
+  deleteDataBtn.disabled = true;
+  privacyStatus.textContent = "Deleting stored data...";
+
+  try {
+    const response = await fetch("/privacy/data", {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ confirm: true })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.detail || "Deletion failed.");
+    }
+
+    saved = { ...DEFAULTS };
+    draft = { ...DEFAULTS };
+    saveSettingsCache(DEFAULTS);
+
+    if (options) {
+      updateReadouts(saved);
+      renderSelection();
+    }
+
+    privacyStatus.style.color = "#00ff88";
+    privacyStatus.textContent = "Stored data deleted successfully.";
+
+  } catch (error) {
+    privacyStatus.style.color = "#ff5555";
+    privacyStatus.textContent = error.message;
+  } finally {
+    deleteDataBtn.disabled = false;
+  }
+});

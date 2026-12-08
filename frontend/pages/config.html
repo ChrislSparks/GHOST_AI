@@ -144,7 +144,32 @@
             </div>
           </div>
         </fieldset>
+        <!-- Privacy and Data Control -->
+        <fieldset class="set-section">
+          <legend><span class="set-num">06</span> Privacy and Data Control</legend>
 
+          <p class="set-help">
+            Manage your personal data stored by G.H.O.S.T.
+          </p>
+
+          <div class="toggle-row">
+            <div>
+              <p class="toggle-title">Delete stored data</p>
+              <p class="set-help">
+                Permanently delete saved conversations, messages,
+                reminders, tasks, and personal settings.
+                This action cannot be undone.
+              </p>
+            </div>
+
+            <button class="btn-ghost" id="delete-data-btn"
+                    type="button" style="color: #ff5555;">
+              Delete My Data
+            </button>
+          </div>
+
+          <p id="privacy-status" role="status"></p>
+        </fieldset>
         <p class="form-error" id="form-error" role="alert" hidden></p>
       </form>
 
