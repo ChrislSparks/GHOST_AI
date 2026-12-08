@@ -2,7 +2,7 @@
 # POST /chat: send a message, get a reply. Conversations are saved to the database
 # so G.H.O.S.T. remembers earlier messages in the same conversation.
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from datetime import timedelta
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -11,8 +11,10 @@ from backend.db.crud import DatabaseService
 from backend.db.database import get_db
 from backend.llm import GeminiBusyError, GhostLLM, get_llm
 from backend.commands.reminders import parse_reminder
+from backend.commands.tasks import describe_tasks, parse_task
 from backend.core.personality import build_instructions
 from backend.timing import timed
+from backend.task_runner import run_task_in_background
 
 router = APIRouter(tags=["chat"])
 
@@ -30,10 +32,11 @@ class ChatIn(BaseModel):
 class ChatOut(BaseModel):
     conversation_id: int
     reply: str
+    task_id: int | None = None
 
 
 @router.post("/chat", response_model=ChatOut)
-def chat(body: ChatIn, db: Session = Depends(get_db), llm: GhostLLM = Depends(get_llm)):
+def chat(body: ChatIn, background_tasks: BackgroundTasks, db: Session = Depends(get_db), llm: GhostLLM = Depends(get_llm)):
     service = DatabaseService(db)
     reminder_request = parse_reminder(body.message, timezone_offset_minutes=body.timezone_offset_minutes)
 
@@ -105,6 +108,63 @@ def chat(body: ChatIn, db: Session = Depends(get_db), llm: GhostLLM = Depends(ge
         return ChatOut(
             conversation_id=conversation.id,
             reply=reply,
+        )
+        # Handle task commands (weather, time, summaries, task list) before sending to Gemini.
+    # The task runs in the background, so the reply comes back right away.
+    task_request = parse_task(
+        body.message,
+        conversation_id=conversation.id if conversation else None,
+    )
+
+    if task_request is not None:
+        task_id = None
+
+        if "error" in task_request:
+            reply = task_request["error"]
+
+        elif task_request.get("list_tasks"):
+            reply = describe_tasks(service.list_tasks())
+
+        else:
+            try:
+                task = service.create_task(
+                    title=task_request["title"],
+                    action=task_request["action"],
+                    parameters=task_request["parameters"],
+                )
+            except ValueError as error:
+                raise HTTPException(
+                    status_code=400,
+                    detail=str(error),
+                )
+
+            background_tasks.add_task(run_task_in_background, task.id)
+            task_id = task.id
+            reply = f"Got it! Task started: {task.title}."
+
+        if conversation is None:
+            conversation = service.create_conversation(
+                title=body.message.strip()[:50]
+                or "New conversation"
+            )
+
+        service.add_message(
+            conversation.id,
+            "user",
+            body.message.strip(),
+            body.input_type,
+        )
+
+        service.add_message(
+            conversation.id,
+            "assistant",
+            reply,
+        )
+
+        return ChatOut(
+            conversation_id=conversation.id,
+            reply=reply,
+            task_id=task_id,
         )
 
     try:
