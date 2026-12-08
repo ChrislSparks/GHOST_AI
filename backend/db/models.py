@@ -71,6 +71,8 @@ class Task(Base):
     failure_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    message_id: Mapped[int | None] = mapped_column(nullable=True)
+    is_acknowledged: Mapped[bool] = mapped_column(Boolean, default=False)
 
 # class UploadedFiles(Base):
     # __tablename__ ="uploaded_files"

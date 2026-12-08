@@ -11,7 +11,7 @@ from backend.db.crud import DatabaseService
 from backend.db.database import get_db
 from backend.llm import GeminiBusyError, GhostLLM, get_llm
 from backend.commands.reminders import parse_reminder
-from backend.commands.tasks import describe_tasks, parse_task
+from backend.commands.tasks import describe_task_outcome, describe_tasks, parse_task
 from backend.core.personality import build_instructions
 from backend.timing import timed
 from backend.task_runner import run_task_in_background
@@ -140,7 +140,7 @@ def chat(body: ChatIn, background_tasks: BackgroundTasks, db: Session = Depends(
 
             background_tasks.add_task(run_task_in_background, task.id)
             task_id = task.id
-            reply = f"Got it! Task started: {task.title}."
+            reply = describe_task_outcome(task)
 
         if conversation is None:
             conversation = service.create_conversation(
@@ -155,11 +155,14 @@ def chat(body: ChatIn, background_tasks: BackgroundTasks, db: Session = Depends(
             body.input_type,
         )
 
-        service.add_message(
+        assistant_message = service.add_message(
             conversation.id,
             "assistant",
             reply,
         )
+
+        if task_id is not None:
+            service.link_task_message(task_id, assistant_message.id)
 
         return ChatOut(
             conversation_id=conversation.id,

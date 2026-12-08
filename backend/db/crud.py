@@ -293,3 +293,43 @@ class DatabaseService:
                 raise ValueError("Status must be pending, in_progress, completed, or failed.")
             stmt = stmt.where(Task.status == status)
         return list(self.db.scalars(stmt))
+
+        # Remembers which chat message announced a task, so it can be updated when the task finishes
+    def link_task_message(self, task_id: int, message_id: int) -> Task:
+        task = self.db.get(Task, task_id)
+        if task is None:
+            raise ValueError(f"Task with id {task_id} does not exist.")
+        task.message_id = message_id
+        self.db.commit()
+        self.db.refresh(task)
+        return task
+
+    # Replaces the text of a saved message; returns None if it no longer exists
+    def update_message(self, message_id: int, content: str) -> Message | None:
+        message = self.db.get(Message, message_id)
+        if message is None:
+            return None
+        message.content = content
+        self.db.commit()
+        self.db.refresh(message)
+        return message
+
+    # Finished tasks (completed or failed) the user hasn't dismissed yet, oldest first
+    def get_task_alerts(self) -> list[Task]:
+        stmt = (
+            select(Task)
+            .where(Task.status.in_(("completed", "failed")))
+            .where(Task.is_acknowledged.is_(False))
+            .order_by(Task.id)
+        )
+        return list(self.db.scalars(stmt))
+
+    # Marks a task's alert as dismissed
+    def acknowledge_task(self, task_id: int) -> Task:
+        task = self.db.get(Task, task_id)
+        if task is None:
+            raise ValueError(f"Task with id {task_id} does not exist.")
+        task.is_acknowledged = True
+        self.db.commit()
+        self.db.refresh(task)
+        return task

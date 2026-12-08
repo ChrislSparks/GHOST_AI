@@ -6,11 +6,12 @@ import logging
 from backend.actions import ACTIONS
 from backend.db.crud import DatabaseService
 from backend.db.database import SessionLocal
+from backend.commands.tasks import describe_task_outcome
 
 logger = logging.getLogger(__name__)
 
 # Executes a task by its ID, running the associated action and handling success or failure.
-def execute_task(db, task_id: int):
+def _run_task(db, task_id: int):
     service = DatabaseService(db)
     task = service.start_task(task_id)  # raises if the task doesn't exist or isn't pending
     action_name = task.action
@@ -45,10 +46,19 @@ def execute_task(db, task_id: int):
 
     return service.complete_task(task_id, str(result))
 
+# Runs one pending task, then updates the chat message that announced it
+def execute_task(db, task_id: int):
+    task = _run_task(db, task_id)
+
+    if task.message_id is not None:
+        DatabaseService(db).update_message(task.message_id, describe_task_outcome(task))
+
+    return task
+
 # Runs a task in the background, handling database session management and logging any exceptions.
 def run_task_in_background(task_id: int) -> None:
     db = SessionLocal()
-    try:
+    try: 
         execute_task(db, task_id)
     except Exception:
         logger.exception("Could not run task %s", task_id)

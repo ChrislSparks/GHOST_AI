@@ -151,3 +151,21 @@ def describe_tasks(tasks: list, limit: int = TASK_LIST_LIMIT) -> str:
     else:
         heading = "Here are your tasks:"
     return heading + "\n" + "\n".join(lines)
+
+# Returns a chat message describing the outcome of a task (started, completed, or failed).
+def describe_task_outcome(task) -> str:
+    """The chat message for a task: started, completed, or failed."""
+
+    if task.status == "completed":
+        text = f"Task completed: {task.title}."
+        if task.result:
+            text += f" {task.result}"
+        return text
+
+    if task.status == "failed":
+        text = f"Task failed: {task.title}."
+        if task.failure_reason:
+            text += f" {task.failure_reason}"
+        return text
+
+    return f"Got it! Task started: {task.title}."
