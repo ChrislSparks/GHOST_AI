@@ -19,7 +19,8 @@ class HidePolling(logging.Filter):
     """Hide the reminder check that runs every few seconds, so it doesn't flood the terminal."""
 
     def filter(self, record):
-        return "/reminders/alerts" not in record.getMessage()
+        message = record.getMessage()
+        return "/reminders/alerts" not in message and "GET /tasks/" not in message
 
 
 logging.getLogger("uvicorn.access").addFilter(HidePolling())

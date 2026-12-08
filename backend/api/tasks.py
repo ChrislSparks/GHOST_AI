@@ -2,13 +2,14 @@ import json
 from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, computed_field, field_validator
 from sqlalchemy.orm import Session
 
 from backend.actions import ACTIONS
 from backend.db.crud import DatabaseService
 from backend.db.database import get_db
 from backend.task_runner import run_task_in_background
+from backend.commands.tasks import describe_task_outcome
 
 router = APIRouter(
     prefix="/tasks",
@@ -30,6 +31,7 @@ class TaskOut(BaseModel):
     status: str
     result: str | None
     failure_reason: str | None
+    is_acknowledged: bool
     created_at: datetime
     completed_at: datetime | None
 
@@ -43,6 +45,12 @@ class TaskOut(BaseModel):
             except ValueError:
                 return {}
         return value
+
+    # The chat wording for this task's current state
+    @computed_field
+    @property
+    def message(self) -> str:
+        return describe_task_outcome(self)
 
 # Creates a task and runs it in the background, returning the task's initial state
 @router.post("", response_model=TaskOut, status_code=202)
@@ -89,6 +97,14 @@ def list_tasks(
 def list_actions():
     return sorted(ACTIONS)
 
+# Finished tasks the user hasn't dismissed yet (for the completion popup)
+@router.get("/alerts", response_model=list[TaskOut])
+def get_task_alerts(
+    db: Session = Depends(get_db),
+):
+    service = DatabaseService(db)
+    return service.get_task_alerts()
+
 # Retrieves a specific task by ID, returning the task object or a 404 error if not found
 @router.get("/{task_id}", response_model=TaskOut)
 def get_task(
@@ -105,3 +121,19 @@ def get_task(
         )
 
     return task
+
+# Dismisses a task's alert
+@router.post("/{task_id}/acknowledge", response_model=TaskOut)
+def acknowledge_task(
+    task_id: int,
+    db: Session = Depends(get_db),
+):
+    service = DatabaseService(db)
+
+    try:
+        return service.acknowledge_task(task_id)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error),
+        )

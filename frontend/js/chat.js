@@ -106,6 +106,40 @@ function glitch() {
 }
 
 // ---------------------------------------------------------------------------
+// Running tasks
+// ---------------------------------------------------------------------------
+const TASK_POLL_MS = 1500;
+const TASK_GIVE_UP_MS = 5 * 60 * 1000;
+
+// Checks on a started task until it finishes, then swaps the bubble text for the final result
+function trackTask(taskId, bubble) {
+  const body = bubble.querySelector(".text");
+  const started = Date.now();
+  bubble.classList.add("task-working");
+
+  async function check() {
+    try {
+      const task = await api(`/tasks/${taskId}`);
+      if (task.status === "completed" || task.status === "failed") {
+        bubble.classList.remove("task-working");
+        decodeText(body, task.message, scrollToBottom);
+        return;
+      }
+    } catch {
+      // a temporary network problem: try again on the next check
+    }
+
+    if (Date.now() - started < TASK_GIVE_UP_MS) {
+      setTimeout(check, TASK_POLL_MS);
+    } else {
+      bubble.classList.remove("task-working");
+    }
+  }
+
+  setTimeout(check, TASK_POLL_MS);
+}
+
+// ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
 // Returns G.H.O.S.T.'s reply text, or null if something went wrong.
@@ -135,7 +169,8 @@ async function sendMessage(text, inputType = "text", { deferReply = false } = {}
     document.dispatchEvent(new Event("ghost:conversation-changed"));
     const show = () => {
       typing.remove();
-      addBubble("assistant", data.reply, { decode: true });
+      const bubble = addBubble("assistant", data.reply, { decode: true });
+      if (data.task_id) trackTask(data.task_id, bubble);
     };
 
     if (deferReply) {

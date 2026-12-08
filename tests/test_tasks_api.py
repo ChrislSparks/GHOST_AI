@@ -106,3 +106,27 @@ def test_actions_endpoint_lists_supported_actions(client):
 
     assert "get_time" in names
     assert "get_weather" in names
+
+# Tests that the task response includes a ready-made message describing its state
+def test_task_response_includes_ready_made_message(client):
+    task_id = client.post("/tasks", json={"title": "Get the time", "action": "get_time"}).json()["id"]
+
+    task = client.get(f"/tasks/{task_id}").json()
+
+    assert task["message"].startswith("Task completed: Get the time. It's")
+
+# Tests that the alerts endpoint lists finished tasks until they are acknowledged
+def test_alerts_list_finished_tasks_until_acknowledged(client):
+    task_id = client.post("/tasks", json={"title": "Get the time", "action": "get_time"}).json()["id"]
+
+    assert [t["id"] for t in client.get("/tasks/alerts").json()] == [task_id]
+
+    response = client.post(f"/tasks/{task_id}/acknowledge")
+
+    assert response.status_code == 200
+    assert response.json()["is_acknowledged"] is True
+    assert client.get("/tasks/alerts").json() == []
+
+# Tests that acknowledging an unknown task returns a 404 error
+def test_acknowledge_unknown_task_returns_404(client):
+    assert client.post("/tasks/9999/acknowledge").status_code == 404
