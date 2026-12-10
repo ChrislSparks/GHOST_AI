@@ -102,6 +102,9 @@ async function sendMessage(
     busy = true;
     sendButton.disabled = true;
 
+    // Track the total request processing time.
+    const startTime = performance.now();
+
     setCoreState("thinking");
     response.textContent = "Processing your request...";
 
@@ -135,7 +138,7 @@ async function sendMessage(
 
         const data = await result.json();
         conversationId = data.conversation_id;
-
+        const elapsedTime = Math.round(performance.now() - startTime);
         const reveal = () => {
             response.textContent = data.reply;
         };
@@ -149,7 +152,11 @@ async function sendMessage(
 
         reveal();
         setCoreState("idle");
-
+        // Display request latency in the system activity panel.
+        activityLog.textContent =
+            new Date().toLocaleTimeString() +
+            " — RESPONSE COMPLETED IN " +
+            elapsedTime + " ms";
         return data.reply;
 
     } catch (error) {
